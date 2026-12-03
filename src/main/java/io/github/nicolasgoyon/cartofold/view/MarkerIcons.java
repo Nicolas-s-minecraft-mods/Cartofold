@@ -7,7 +7,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The rules of the icons of the entities on the maps: the head of a mob and the icon of an item. An icon costs more
+ * The rules of the icons of the entities on the maps: the head of a mob or a player, and the icon of an item on the
+ * ground (see {@link #icon}). An icon costs more
  * time to draw than a dot, so a view draws at most {@link #MAX_ICONS} icons. The entities nearest to the player get
  * the icons, and the other entities show as dots.
  */
@@ -19,7 +20,32 @@ public final class MarkerIcons {
     /** The name of the part of a model that is the head. */
     private static final String HEAD = "head";
 
+    /** The icon of an entity. */
+    public enum Icon {
+        /** No icon: the entity shows as a dot. */
+        NONE,
+        /** The head of the model of the entity. */
+        HEAD,
+        /** The icon of the item of an item entity on the ground. */
+        ITEM
+    }
+
     private MarkerIcons() {
+    }
+
+    /**
+     * The icon of an entity.
+     *
+     * @param head  true if the entity is a mob or a player with a head in its model
+     * @param item  true if the entity is an item on the ground
+     * @param heads the setting {@code entities.heads}
+     * @param items the setting {@code entities.itemIcons}
+     */
+    public static Icon icon(boolean head, boolean item, boolean heads, boolean items) {
+        if (head && heads) {
+            return Icon.HEAD;
+        }
+        return item && items ? Icon.ITEM : Icon.NONE;
     }
 
     /**

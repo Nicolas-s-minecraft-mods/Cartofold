@@ -90,6 +90,7 @@ The section `entities` selects the loaded entities on the minimap, and its secti
 | `height` | 24 | Show only the entities at most this number of blocks above or below you, from 0 to 512. 0 shows the entities at all heights. The two views use it. |
 | `hiddenKinds` | empty | The identifiers of the kinds of entities of the other mods that the maps do not show, for example `mymod:caravans`. The two views use it. |
 | `heads` | true | Show the head of each mob and player, in place of a dot. A mob with no head in its model shows as a dot. The two views use it. |
+| `itemIcons` | true | Show the icon of each item on the ground, in place of a dot. The setting `objects` selects if the items show. The two views use it. |
 
 Other mods can give their entities a kind with its own color (for example the caravans of a mod). Such an entity keeps the setting of its kind of Cartofold: a caravan that is a passive mob shows only when `passive` is true.
 

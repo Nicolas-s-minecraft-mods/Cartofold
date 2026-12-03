@@ -1,5 +1,6 @@
 package io.github.nicolasgoyon.cartofold.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
@@ -19,6 +20,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -29,8 +31,9 @@ import org.joml.Matrix4f;
  * Draws the loaded entities on the minimap and on the map of the world: a dot with the color of the kind of the entity
  * (see {@link EntityKind}), or with the color of a kind of another mod (see {@link EntityMarkerKinds}). With the setting
  * {@code entities.heads}, a mob or a player shows its head in a frame of this color (see {@link MobHeads}). A mob with
- * no head in its model shows as a dot. At most {@link MarkerIcons#MAX_ICONS} entities show as icons: the nearest. The settings of
- * the client select the kinds for each view, and the server can stop each kind and show only the players of the same
+ * no head in its model shows as a dot. With the setting {@code entities.itemIcons}, an item on the ground shows the
+ * icon of its item (see {@link ItemIcons}). At most {@link MarkerIcons#MAX_ICONS} entities show as icons: the nearest.
+ * The settings of the client select the kinds for each view, and the server can stop each kind and show only the players of the same
  * team (see {@link ClientRules}). The client knows only the entities near the player, so the dots show only near the
  * player.
  */
@@ -42,6 +45,8 @@ public final class EntityMarkers {
     private static final int OUTLINE = 0xFF000000;
     /** The width of the frame in the color of the kind around an icon, in units of the screen. */
     private static final float FRAME = 1;
+    /** The color in the frame of the icon of an item. */
+    private static final int ITEM_BACKGROUND = 0xFF303030;
 
     private EntityMarkers() {
     }
@@ -83,6 +88,7 @@ public final class EntityMarkers {
         float half = HALF * scale;
         float iconHalf = MarkerIcons.HALF * scale;
         boolean heads = CartofoldClientConfig.ENTITY_HEADS.get();
+        boolean items = CartofoldClientConfig.ITEM_ICONS.get();
         int height = CartofoldClientConfig.ENTITIES_HEIGHT.get();
         double playerY = player.getY();
         boolean sameTeamOnly = ClientRules.sameTeamOnly();
@@ -113,7 +119,7 @@ public final class EntityMarkers {
             entities.add(new Shown(entity, kind, color, (float) point[0], (float) point[1],
                     entity.distanceToSqr(player)));
         }
-        boolean[] icons = iconsOf(entities, heads);
+        MarkerIcons.Icon[] icons = iconsOf(entities, heads, items);
         Matrix4f matrix = graphics.pose().last().pose();
         BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
         for (int i = 0; i < entities.size(); i++) {
@@ -121,10 +127,14 @@ public final class EntityMarkers {
             float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
             float x = entry.x();
             float y = entry.y();
-            float size = (icons[i] ? iconHalf : half) * factor;
+            float size = (icons[i] != MarkerIcons.Icon.NONE ? iconHalf : half) * factor;
             // An icon has a frame in the color of its kind, a dot is filled with this color.
             MapShapes.rectangle(buffer, matrix, x - size - 1, y - size - 1, x + size + 1, y + size + 1, OUTLINE);
             MapShapes.rectangle(buffer, matrix, x - size, y - size, x + size, y + size, 0xFF000000 | entry.color());
+            if (icons[i] == MarkerIcons.Icon.ITEM) {
+                MapShapes.rectangle(buffer, matrix, x - size + FRAME, y - size + FRAME, x + size - FRAME,
+                        y + size - FRAME, ITEM_BACKGROUND);
+            }
             // A player that sneaks keeps its name hidden, as in the world.
             if (labels != null && entry.entity() instanceof Player other && !other.isDiscrete()) {
                 labels.add(other.getDisplayName(), x, y + size + CartofoldClientConfig.markerSizes().nameOffset(),
@@ -132,16 +142,34 @@ public final class EntityMarkers {
             }
         }
         MapShapes.draw(buffer);
-        if (heads) {
-            boolean depthTest = MobHeads.begin(graphics);
-            for (int i = 0; i < entities.size(); i++) {
-                Shown entry = entities.get(i);
-                if (icons[i]) {
-                    float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
-                    MobHeads.draw(graphics, entry.entity(), entry.x(), entry.y(), 2 * (iconHalf * factor - FRAME));
-                }
+        if (heads || items) {
+            drawIcons(graphics, entities, icons, iconHalf);
+        }
+    }
+
+    /** Draws the heads, then the icons of the items. */
+    private static void drawIcons(GuiGraphics graphics, List<Shown> entities, MarkerIcons.Icon[] icons,
+            float iconHalf) {
+        boolean depthTest = MobHeads.begin(graphics);
+        for (int i = 0; i < entities.size(); i++) {
+            Shown entry = entities.get(i);
+            if (icons[i] == MarkerIcons.Icon.HEAD) {
+                float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
+                MobHeads.draw(graphics, entry.entity(), entry.x(), entry.y(), 2 * (iconHalf * factor - FRAME));
             }
-            MobHeads.end(graphics, depthTest);
+        }
+        MobHeads.end(graphics, depthTest);
+        boolean drawn = false;
+        for (int i = 0; i < entities.size(); i++) {
+            Shown entry = entities.get(i);
+            if (icons[i] == MarkerIcons.Icon.ITEM && entry.entity() instanceof ItemEntity item) {
+                ItemIcons.draw(graphics, item.getItem(), entry.x(), entry.y(), 2 * (iconHalf - FRAME));
+                drawn = true;
+            }
+        }
+        // The draw of the items stops the depth test, and the mask of the round minimap needs it.
+        if (drawn && depthTest) {
+            RenderSystem.enableDepthTest();
         }
     }
 
@@ -150,20 +178,23 @@ public final class EntityMarkers {
     }
 
     /**
-     * For each entity, true if it shows as an icon: a mob or a player with a head, among the nearest entities (see
+     * The icon of each entity (see {@link MarkerIcons#icon}). Only the nearest entities get an icon (see
      * {@link MarkerIcons#nearest}).
      */
-    private static boolean[] iconsOf(List<Shown> entities, boolean heads) {
+    private static MarkerIcons.Icon[] iconsOf(List<Shown> entities, boolean heads, boolean items) {
+        MarkerIcons.Icon[] icons = new MarkerIcons.Icon[entities.size()];
         double[] distances = new double[entities.size()];
-        for (int i = 0; i < distances.length; i++) {
-            Shown entry = entities.get(i);
-            boolean icon = heads && (entry.entity() instanceof Mob || entry.entity() instanceof Player)
-                    && MobHeads.has(entry.entity());
-            distances[i] = icon ? entry.distance() : Double.POSITIVE_INFINITY;
-        }
-        boolean[] icons = MarkerIcons.nearest(distances, MarkerIcons.MAX_ICONS);
         for (int i = 0; i < icons.length; i++) {
-            icons[i] &= distances[i] != Double.POSITIVE_INFINITY;
+            Entity entity = entities.get(i).entity();
+            boolean head = heads && (entity instanceof Mob || entity instanceof Player) && MobHeads.has(entity);
+            icons[i] = MarkerIcons.icon(head, entity instanceof ItemEntity, heads, items);
+            distances[i] = icons[i] != MarkerIcons.Icon.NONE ? entities.get(i).distance() : Double.POSITIVE_INFINITY;
+        }
+        boolean[] nearest = MarkerIcons.nearest(distances, MarkerIcons.MAX_ICONS);
+        for (int i = 0; i < icons.length; i++) {
+            if (!nearest[i]) {
+                icons[i] = MarkerIcons.Icon.NONE;
+            }
         }
         return icons;
     }
