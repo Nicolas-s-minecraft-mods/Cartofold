@@ -106,6 +106,7 @@ public final class CartofoldClientConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_ENTITY_KINDS;
     public static final ModConfigSpec.IntValue ENTITIES_HEIGHT;
     public static final ModConfigSpec.BooleanValue ENTITY_HEADS;
+    public static final ModConfigSpec.BooleanValue ITEM_ICONS;
     public static final ModConfigSpec.BooleanValue HUD;
     public static final ModConfigSpec.BooleanValue HUD_WAYPOINTS;
     public static final ModConfigSpec.IntValue HUD_MIN_DISTANCE;
@@ -222,6 +223,9 @@ public final class CartofoldClientConfig {
         ENTITY_HEADS = builder.comment("Show the head of each mob and player, in place of a dot. A mob with no head in"
                 + " its model shows as a dot.").translation("cartofold.configuration.entities.heads")
                 .define("heads", true);
+        ITEM_ICONS = builder.comment("Show the icon of each item on the ground, in place of a dot. The setting objects"
+                + " selects if the items show.").translation("cartofold.configuration.entities.item_icons")
+                .define("itemIcons", true);
         builder.comment("The loaded entities on the map of the world.")
                 .translation("cartofold.configuration.entities.world_map").push("worldMap");
         for (EntityKind kind : EntityKind.values()) {

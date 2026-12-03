@@ -56,4 +56,23 @@ class MarkerIconsTest {
         // A slime has one cube and no head.
         assertEquals(Optional.empty(), MarkerIcons.headPath(List.of("", "/cube", "/right_eye", "/headband_x")));
     }
+
+    @Test
+    void iconIsTheHeadOfAMobWithAHead() {
+        assertEquals(MarkerIcons.Icon.HEAD, MarkerIcons.icon(true, false, true, true));
+        assertEquals(MarkerIcons.Icon.NONE, MarkerIcons.icon(true, false, false, true));
+    }
+
+    @Test
+    void iconIsTheItemOfAnItemOnTheGround() {
+        assertEquals(MarkerIcons.Icon.ITEM, MarkerIcons.icon(false, true, true, true));
+        assertEquals(MarkerIcons.Icon.ITEM, MarkerIcons.icon(false, true, false, true));
+        assertEquals(MarkerIcons.Icon.NONE, MarkerIcons.icon(false, true, true, false));
+    }
+
+    @Test
+    void otherEntitiesHaveNoIcon() {
+        // A boat, or a mob with no head in its model.
+        assertEquals(MarkerIcons.Icon.NONE, MarkerIcons.icon(false, false, true, true));
+    }
 }
