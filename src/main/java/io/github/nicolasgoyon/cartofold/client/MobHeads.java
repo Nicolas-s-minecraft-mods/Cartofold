@@ -1,0 +1,229 @@
+package io.github.nicolasgoyon.cartofold.client;
+
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.nicolasgoyon.cartofold.Cartofold;
+import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.AgeableListModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HeadedModel;
+import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+
+/**
+ * The heads of the mobs on the maps. The head comes from the model of the entity and from its texture, so the mobs of
+ * the other mods also show their heads. The model gives its head in one of these ways: the interface
+ * {@link HeadedModel}, a part with the name {@code head} in a {@link HierarchicalModel}, or the first head part of an
+ * {@link AgeableListModel}. A cache keeps the head and its box for each model. A model with no head gives no head:
+ * the entity then shows as a dot.
+ */
+final class MobHeads {
+    /** The depth of the center of a head on the screen. The mask of the round minimap is in front of it. */
+    private static final float DEPTH = 20;
+
+    /** A head of a model, with the center and the size of its box in units of blocks. */
+    private record Head(ModelPart part, float centerX, float centerY, float centerZ, float size) {
+    }
+
+    private static final Map<EntityModel<?>, Optional<Head>> CACHE = new WeakHashMap<>();
+    private static Method headParts;
+    private static boolean headPartsFailed;
+
+    private MobHeads() {
+    }
+
+    /** True if the model of an entity has a head to draw. */
+    static boolean has(Entity entity) {
+        return head(entity).isPresent();
+    }
+
+    /**
+     * Draws the head of an entity, centered on a point of the screen. Call {@link #begin} before the first head and
+     * {@link #end} after the last head.
+     *
+     * @param side the side of the square of the head, in units of the screen
+     * @return false if the entity has no head
+     */
+    static boolean draw(GuiGraphics graphics, Entity entity, float x, float y, float side) {
+        Optional<Head> found = head(entity);
+        if (found.isEmpty()) {
+            return false;
+        }
+        Head head = found.get();
+        ResourceLocation texture = texture(entity);
+        if (texture == null) {
+            return false;
+        }
+        float scale = MarkerIcons.fitScale(head.size(), head.size(), side);
+        PoseStack pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(x, y, DEPTH);
+        // The same transformation as an entity in the inventory: the face of the model looks at the screen.
+        pose.scale(scale, scale, -scale);
+        pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
+        PartPose saved = head.part().storePose();
+        head.part().resetPose();
+        try {
+            head.part().render(pose, graphics.bufferSource().getBuffer(RenderType.entityCutoutNoCull(texture)),
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        } finally {
+            head.part().loadPose(saved);
+            pose.popPose();
+        }
+        return true;
+    }
+
+    /**
+     * Sets the light of the heads.
+     *
+     * @return true if the depth test is on. Give this value to {@link #end}.
+     */
+    static boolean begin(GuiGraphics graphics) {
+        graphics.flush();
+        boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        Lighting.setupForEntityInInventory();
+        return depthTest;
+    }
+
+    /**
+     * Draws the heads, then sets the light of the screens and the depth test again. The type of render of the heads
+     * stops the depth test, and the mask of the round minimap needs it.
+     */
+    static void end(GuiGraphics graphics, boolean depthTest) {
+        graphics.flush();
+        Lighting.setupFor3DItems();
+        if (depthTest) {
+            RenderSystem.enableDepthTest();
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static ResourceLocation texture(Entity entity) {
+        try {
+            EntityRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+            return renderer.getTextureLocation(entity);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Optional<Head> head(Entity entity) {
+        EntityRenderer<?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+        if (!(renderer instanceof LivingEntityRenderer<?, ?> living)) {
+            return Optional.empty();
+        }
+        EntityModel<?> model = living.getModel();
+        return CACHE.computeIfAbsent(model, MobHeads::find);
+    }
+
+    private static Optional<Head> find(EntityModel<?> model) {
+        try {
+            ModelPart part = null;
+            if (model instanceof HeadedModel headed) {
+                part = headed.getHead();
+            } else if (model instanceof HierarchicalModel<?> hierarchical) {
+                part = child(hierarchical.root());
+            } else if (model instanceof AgeableListModel<?> ageable) {
+                part = firstHeadPart(ageable);
+            }
+            return part == null ? Optional.empty() : box(part);
+        } catch (RuntimeException e) {
+            Cartofold.LOGGER.debug("No head for the model {}", model.getClass().getName(), e);
+            return Optional.empty();
+        }
+    }
+
+    private static ModelPart child(ModelPart root) {
+        List<String> paths = new ArrayList<>();
+        root.visit(new PoseStack(), (pose, path, index, cube) -> paths.add(path));
+        Optional<List<String>> names = MarkerIcons.headPath(paths);
+        if (names.isEmpty()) {
+            return null;
+        }
+        ModelPart part = root;
+        for (String name : names.get()) {
+            part = part.getChild(name);
+        }
+        return part;
+    }
+
+    private static ModelPart firstHeadPart(AgeableListModel<?> model) {
+        if (headPartsFailed) {
+            return null;
+        }
+        try {
+            if (headParts == null) {
+                headParts = ObfuscationReflectionHelper.findMethod(AgeableListModel.class, "headParts");
+            }
+            Object parts = headParts.invoke(model);
+            if (parts instanceof Iterable<?> iterable) {
+                for (Object part : iterable) {
+                    if (part instanceof ModelPart modelPart) {
+                        return modelPart;
+                    }
+                }
+            }
+            return null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            headPartsFailed = true;
+            Cartofold.LOGGER.debug("No access to the head parts of the models", e);
+            return null;
+        }
+    }
+
+    /** The box of a head in its pose of rest, in units of blocks. */
+    private static Optional<Head> box(ModelPart part) {
+        float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
+        float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        PartPose saved = part.storePose();
+        part.resetPose();
+        try {
+            Vector3f corner = new Vector3f();
+            part.visit(new PoseStack(), (pose, path, index, cube) -> {
+                for (int i = 0; i < 8; i++) {
+                    float cx = ((i & 1) == 0 ? cube.minX : cube.maxX) / 16f;
+                    float cy = ((i & 2) == 0 ? cube.minY : cube.maxY) / 16f;
+                    float cz = ((i & 4) == 0 ? cube.minZ : cube.maxZ) / 16f;
+                    pose.pose().transformPosition(cx, cy, cz, corner);
+                    min[0] = Math.min(min[0], corner.x());
+                    min[1] = Math.min(min[1], corner.y());
+                    min[2] = Math.min(min[2], corner.z());
+                    max[0] = Math.max(max[0], corner.x());
+                    max[1] = Math.max(max[1], corner.y());
+                    max[2] = Math.max(max[2], corner.z());
+                }
+            });
+        } finally {
+            part.loadPose(saved);
+        }
+        if (min[0] > max[0]) {
+            return Optional.empty();
+        }
+        float size = Math.max(max[0] - min[0], max[1] - min[1]);
+        if (size <= 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new Head(part, (min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2,
+                size));
+    }
+}

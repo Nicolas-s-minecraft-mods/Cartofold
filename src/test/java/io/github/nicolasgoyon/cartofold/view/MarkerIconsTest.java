@@ -1,0 +1,59 @@
+package io.github.nicolasgoyon.cartofold.view;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class MarkerIconsTest {
+    @Test
+    void nearestSelectsAllEntitiesUnderTheLimit() {
+        assertArrayEquals(new boolean[] {true, true, true}, MarkerIcons.nearest(new double[] {9, 1, 4}, 3));
+    }
+
+    @Test
+    void nearestSelectsTheSmallestDistances() {
+        boolean[] selected = MarkerIcons.nearest(new double[] {9, 1, 25, 4, 16}, 2);
+
+        assertArrayEquals(new boolean[] {false, true, false, true, false}, selected);
+    }
+
+    @Test
+    void nearestKeepsTheOrderOfEqualDistances() {
+        assertArrayEquals(new boolean[] {true, false, false}, MarkerIcons.nearest(new double[] {1, 1, 1}, 1));
+    }
+
+    @Test
+    void nearestSelectsNothingWithNoIcons() {
+        assertArrayEquals(new boolean[] {false, false}, MarkerIcons.nearest(new double[] {1, 2}, 0));
+    }
+
+    @Test
+    void theIconLimitStaysSmall() {
+        assertEquals(64, MarkerIcons.MAX_ICONS);
+    }
+
+    @Test
+    void fitScaleUsesTheLargestSide() {
+        assertEquals(16, MarkerIcons.fitScale(0.5f, 0.25f, 8));
+        assertEquals(20, MarkerIcons.fitScale(0.25f, 0.4f, 8), 1e-5);
+        assertEquals(0, MarkerIcons.fitScale(0, 0, 8));
+    }
+
+    @Test
+    void headPathFindsTheHeadNearestToTheRoot() {
+        // A quadruped: the head is a child of the root, the nose is a child of the head.
+        assertEquals(Optional.of(List.of("head")), MarkerIcons.headPath(List.of("/body", "/head", "/head/nose")));
+        // A model with the head in the body, and a head part with no box of its own.
+        assertEquals(Optional.of(List.of("body", "Head")),
+                MarkerIcons.headPath(List.of("/body", "/body/Head/skull", "/body/Head/jaw")));
+    }
+
+    @Test
+    void headPathIsEmptyForAModelWithNoHead() {
+        // A slime has one cube and no head.
+        assertEquals(Optional.empty(), MarkerIcons.headPath(List.of("", "/cube", "/right_eye", "/headband_x")));
+    }
+}

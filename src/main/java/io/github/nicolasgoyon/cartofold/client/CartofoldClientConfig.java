@@ -105,6 +105,7 @@ public final class CartofoldClientConfig {
             new EnumMap<>(EntityKind.class);
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_ENTITY_KINDS;
     public static final ModConfigSpec.IntValue ENTITIES_HEIGHT;
+    public static final ModConfigSpec.BooleanValue ENTITY_HEADS;
     public static final ModConfigSpec.BooleanValue HUD;
     public static final ModConfigSpec.BooleanValue HUD_WAYPOINTS;
     public static final ModConfigSpec.IntValue HUD_MIN_DISTANCE;
@@ -218,6 +219,9 @@ public final class CartofoldClientConfig {
         HIDDEN_ENTITY_KINDS = builder.comment("The identifiers of the kinds of entities of the other mods that the maps"
                 + " do not show.").translation("cartofold.configuration.entities.hidden_kinds")
                 .defineListAllowEmpty("hiddenKinds", List.of(), () -> "", value -> value instanceof String);
+        ENTITY_HEADS = builder.comment("Show the head of each mob and player, in place of a dot. A mob with no head in"
+                + " its model shows as a dot.").translation("cartofold.configuration.entities.heads")
+                .define("heads", true);
         builder.comment("The loaded entities on the map of the world.")
                 .translation("cartofold.configuration.entities.world_map").push("worldMap");
         for (EntityKind kind : EntityKind.values()) {
