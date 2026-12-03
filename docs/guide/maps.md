@@ -2,6 +2,15 @@
 
 The maps show only the places that you explored. The server records the chunks near you as you move.
 
+Look through a spyglass to discover the land farther in the direction of your view. The map gets a cone of chunks in front of you, up to 2 times the normal distance. The server sets the length and the angle of the cone (see the [settings of the server](settings.md#settings-of-the-server)).
+
+The spyglass discovers only the land that the server can read with no new chunk:
+
+- The chunks that the server has in memory: the chunks in the view distance of each player, and the forced chunks.
+- The chunks that a map of Cartofold already has: for example the places that another player explored.
+
+In new land, far from the other players, the cone thus stops near the view distance of the server. The spyglass has no effect in a cave.
+
 Your game keeps a copy of the map of each world in the folder `cartofold/cache` of the game. When you join the world again, the map comes from this copy at once. The server then sends only the places that changed.
 
 ## Minimap

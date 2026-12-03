@@ -105,5 +105,7 @@ The file of the server is `serverconfig/cartofold-server.toml`, in the folder of
 | `entities.villagers` | true | Let the maps of the players show the villagers and the wandering traders. |
 | `entities.objects` | true | Let the maps of the players show the items and the vehicles. |
 | `entities.sameTeamOnly` | false | The maps of a player show only the other players of its team (`/team`). A player with no team sees no other player. |
+| `exploration.spyglassRange` | 2.0 | A player that looks through a spyglass discovers a cone in the direction of the view. The length of the cone is the normal radius times this factor, from 1 to 4. Only the chunks that the server has in memory and the chunks with map data count. |
+| `exploration.spyglassAngle` | 30.0 | The full angle of the cone of the spyglass, in degrees, from 5 to 90. |
 
 A setting at false hides this kind of entity on the maps of all the players, for a fair game. A changed client can still see the entities near its player.

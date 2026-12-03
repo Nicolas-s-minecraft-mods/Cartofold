@@ -212,5 +212,11 @@
   "cartofold.configuration.server.entities.same_team_only.tooltip": "The maps of a player show only the other players of its team. A player with no team sees no other player.",
   "cartofold.configuration.entities.hidden_kinds.tooltip": "The identifiers of the kinds of entities of the other mods that the maps do not show, for example mymod:caravans.",
   "cartofold.configuration.entities.world_map": "Map of the world",
-  "cartofold.configuration.entities.world_map.tooltip": "The loaded entities on the map of the world."
+  "cartofold.configuration.entities.world_map.tooltip": "The loaded entities on the map of the world.",
+  "cartofold.configuration.server.exploration": "Exploration",
+  "cartofold.configuration.server.exploration.tooltip": "The exploration of the maps.",
+  "cartofold.configuration.server.exploration.spyglass_range": "Range of the spyglass",
+  "cartofold.configuration.server.exploration.spyglass_range.tooltip": "A player that looks through a spyglass discovers a cone in the direction of the view. The length of the cone is the normal radius times this factor. Only the chunks that the server has in memory and the chunks with map data count.",
+  "cartofold.configuration.server.exploration.spyglass_angle": "Angle of the spyglass",
+  "cartofold.configuration.server.exploration.spyglass_angle.tooltip": "The full angle of the cone of the spyglass, in degrees."
 }

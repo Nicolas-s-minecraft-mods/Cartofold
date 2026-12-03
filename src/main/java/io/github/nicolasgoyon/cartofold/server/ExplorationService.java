@@ -1,6 +1,7 @@
 package io.github.nicolasgoyon.cartofold.server;
 
 import io.github.nicolasgoyon.cartofold.Cartofold;
+import io.github.nicolasgoyon.cartofold.CartofoldServerConfig;
 import io.github.nicolasgoyon.cartofold.data.ChunkColumns;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.ExploredMask;
@@ -58,6 +59,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  *   <li>Every {@link #CHECK_TICKS} ticks, the chunks near each player (the view distance of the server, at most
  *       {@link #MAX_RADIUS} chunks) are explored by the player: its mask gets their columns. Only the loaded chunks
  *       count: the exploration never loads or generates a chunk.</li>
+ *   <li>A player that looks through a spyglass also discovers a cone of chunks in the direction of the view (see
+ *       {@link SpyglassCone} and {@link #exploreSpyglass(ServerPlayer)}), every {@link #SPYGLASS_CHECK_TICKS} ticks. Past the normal
+ *       radius, a chunk counts when the server has it in memory, or when its region has a sample of the chunk. The
+ *       spyglass never loads or generates a chunk.</li>
  *   <li>An explored chunk with no sample, or with a sample older than {@link #RESAMPLE_TICKS} ticks, goes to the queue
  *       of the samples. The server reads {@link #SAMPLES_PER_TICK} chunks of the queue at most each tick (see
  *       {@link ColumnSampler}).</li>
@@ -73,6 +78,8 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class ExplorationService {
     /** The service checks the chunks near each player every this number of ticks. */
     public static final int CHECK_TICKS = 20;
+    /** The service checks the cone of a player that looks through a spyglass every this number of ticks. */
+    public static final int SPYGLASS_CHECK_TICKS = 5;
     /** The largest radius of the exploration of the caves around a player in a cave, in chunks. */
     public static final int CAVE_RADIUS = 6;
     /** A player this number of blocks or more under the top of its column can be in a cave. */
@@ -161,6 +168,9 @@ public final class ExplorationService {
         if (instance != null && event.getEntity() instanceof ServerPlayer player
                 && player.tickCount % CHECK_TICKS == 0) {
             instance.explore(player);
+        } else if (instance != null && event.getEntity() instanceof ServerPlayer player
+                && player.tickCount % SPYGLASS_CHECK_TICKS == 0) {
+            instance.exploreSpyglass(player);
         }
     }
 
@@ -270,11 +280,69 @@ public final class ExplorationService {
      */
     public void explore(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        int radius = Math.min(MAX_RADIUS, server.getPlayerList().getViewDistance());
+        int radius = normalRadius();
         explore(player, ExplorationKey.surface(level.dimension()), radius);
         if (underground(player)) {
             explore(player, new ExplorationKey(level.dimension(), MapSlice.caveAt(player.getBlockY())),
                     Math.min(CAVE_RADIUS, radius));
+        } else {
+            exploreSpyglass(player);
+        }
+    }
+
+    /** The radius of the exploration of the surface: the view distance of the server, {@link #MAX_RADIUS} at most. */
+    public int normalRadius() {
+        return Math.min(MAX_RADIUS, server.getPlayerList().getViewDistance());
+    }
+
+    /**
+     * Explores the cone of the surface in front of a player that looks through a spyglass (see {@link SpyglassCone}).
+     * The settings {@code exploration.spyglassRange} and {@code exploration.spyglassAngle} of the server give its
+     * length and its angle. In the normal radius, the loaded chunks count. Past the normal radius, the loaded chunks
+     * count, and also the chunks with a sample in an existing region. The cone does nothing for a player that does not
+     * look through a spyglass, or for a player in a cave.
+     *
+     * @param player the player
+     */
+    public void exploreSpyglass(ServerPlayer player) {
+        exploreSpyglass(player, CartofoldServerConfig.spyglassRange(), CartofoldServerConfig.spyglassAngle());
+    }
+
+    /**
+     * Explores the cone of the surface in front of a player that looks through a spyglass, with a given range and
+     * angle (see {@link #exploreSpyglass(ServerPlayer)}).
+     *
+     * @param player the player
+     * @param range  the length of the cone, as a multiple of the normal radius
+     * @param angle  the full angle of the cone, in degrees
+     */
+    public void exploreSpyglass(ServerPlayer player, double range, double angle) {
+        if (!player.isScoping() || underground(player)) {
+            return;
+        }
+        int radius = normalRadius();
+        SpyglassCone cone = new SpyglassCone(player.getYRot(), SpyglassCone.length(radius, range), angle);
+        ServerLevel level = player.serverLevel();
+        ExplorationKey key = ExplorationKey.surface(level.dimension());
+        LevelData data = data(key);
+        long now = now();
+        ChunkPos center = player.chunkPosition();
+        // The existing regions out of the normal radius, or null for a region with no data: one read for each region.
+        Map<RegionPos, MapRegion> far = new HashMap<>();
+        int length = cone.length();
+        for (int dz = -length; dz <= length; dz++) {
+            for (int dx = -length; dx <= length; dx++) {
+                if (!cone.contains(dx, dz)) {
+                    continue;
+                }
+                int chunkX = center.x + dx;
+                int chunkZ = center.z + dz;
+                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
+                    exploreLoaded(player, key, data, chunkX, chunkZ, now);
+                } else if (Math.max(Math.abs(dx), Math.abs(dz)) > radius) {
+                    exploreSampled(player, key, far, chunkX, chunkZ, now);
+                }
+            }
         }
     }
 
@@ -301,18 +369,38 @@ public final class ExplorationService {
             for (int dx = -radius; dx <= radius; dx++) {
                 int chunkX = center.x + dx;
                 int chunkZ = center.z + dz;
-                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
-                    continue;
-                }
-                RegionPos pos = RegionPos.ofChunk(chunkX, chunkZ);
-                if (mask(key, player.getUUID(), pos, now).markChunk(chunkX, chunkZ)) {
-                    sync.explored(player.getUUID(), key, new ChunkPos(chunkX, chunkZ), now);
-                }
-                long sampled = region(key, pos, now).sampled(chunkX, chunkZ);
-                if (sampled == MapRegion.NEVER || now - sampled >= RESAMPLE_TICKS) {
-                    data.queue.add(new ChunkPos(chunkX, chunkZ));
+                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
+                    exploreLoaded(player, key, data, chunkX, chunkZ, now);
                 }
             }
+        }
+    }
+
+    /** Explores a loaded chunk: the mask of the player gets it, and a chunk with an old sample goes to the queue. */
+    private void exploreLoaded(ServerPlayer player, ExplorationKey key, LevelData data, int chunkX, int chunkZ,
+            long now) {
+        RegionPos pos = RegionPos.ofChunk(chunkX, chunkZ);
+        if (mask(key, player.getUUID(), pos, now).markChunk(chunkX, chunkZ)) {
+            sync.explored(player.getUUID(), key, new ChunkPos(chunkX, chunkZ), now);
+        }
+        long sampled = region(key, pos, now).sampled(chunkX, chunkZ);
+        if (sampled == MapRegion.NEVER || now - sampled >= RESAMPLE_TICKS) {
+            data.queue.add(new ChunkPos(chunkX, chunkZ));
+        }
+    }
+
+    /**
+     * Explores a chunk that is not loaded when its region has a sample of the chunk. It creates no new region, and the
+     * chunk does not go to the queue: a sample needs a loaded chunk.
+     */
+    private void exploreSampled(ServerPlayer player, ExplorationKey key, Map<RegionPos, MapRegion> far, int chunkX,
+            int chunkZ, long now) {
+        RegionPos pos = RegionPos.ofChunk(chunkX, chunkZ);
+        MapRegion region = far.containsKey(pos) ? far.get(pos) : existingRegion(key, pos, now);
+        far.put(pos, region);
+        if (region != null && region.sampled(chunkX, chunkZ) != MapRegion.NEVER
+                && mask(key, player.getUUID(), pos, now).markChunk(chunkX, chunkZ)) {
+            sync.explored(player.getUUID(), key, new ChunkPos(chunkX, chunkZ), now);
         }
     }
 

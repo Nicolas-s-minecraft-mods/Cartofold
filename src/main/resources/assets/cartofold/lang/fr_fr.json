@@ -212,5 +212,11 @@
   "cartofold.configuration.server.entities.same_team_only.tooltip": "Les cartes d'un joueur affichent seulement les autres joueurs de son équipe. Un joueur sans équipe ne voit aucun autre joueur.",
   "cartofold.configuration.entities.hidden_kinds.tooltip": "Les identifiants des types d'entités des autres mods que les cartes n'affichent pas, par exemple mymod:caravans.",
   "cartofold.configuration.entities.world_map": "Carte du monde",
-  "cartofold.configuration.entities.world_map.tooltip": "Les entités chargées sur la carte du monde."
+  "cartofold.configuration.entities.world_map.tooltip": "Les entités chargées sur la carte du monde.",
+  "cartofold.configuration.server.exploration": "Exploration",
+  "cartofold.configuration.server.exploration.tooltip": "L'exploration des cartes.",
+  "cartofold.configuration.server.exploration.spyglass_range": "Portée de la longue-vue",
+  "cartofold.configuration.server.exploration.spyglass_range.tooltip": "Un joueur qui regarde dans une longue-vue découvre un cône dans la direction de son regard. La longueur du cône est le rayon normal multiplié par ce facteur. Seuls comptent les chunks que le serveur a en mémoire et les chunks avec des données de carte.",
+  "cartofold.configuration.server.exploration.spyglass_angle": "Angle de la longue-vue",
+  "cartofold.configuration.server.exploration.spyglass_angle.tooltip": "L'angle total du cône de la longue-vue, en degrés."
 }
