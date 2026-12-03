@@ -60,7 +60,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  *       {@link #MAX_RADIUS} chunks) are explored by the player: its mask gets their columns. Only the loaded chunks
  *       count: the exploration never loads or generates a chunk.</li>
  *   <li>A player that looks through a spyglass also discovers a cone of chunks in the direction of the view (see
- *       {@link SpyglassCone} and {@link #exploreSpyglass}), every {@link #SPYGLASS_CHECK_TICKS} ticks. Past the normal
+ *       {@link SpyglassCone} and {@link #exploreSpyglass(ServerPlayer)}), every {@link #SPYGLASS_CHECK_TICKS} ticks. Past the normal
  *       radius, a chunk counts when the server has it in memory, or when its region has a sample of the chunk. The
  *       spyglass never loads or generates a chunk.</li>
  *   <li>An explored chunk with no sample, or with a sample older than {@link #RESAMPLE_TICKS} ticks, goes to the queue
@@ -305,13 +305,23 @@ public final class ExplorationService {
      * @param player the player
      */
     public void exploreSpyglass(ServerPlayer player) {
+        exploreSpyglass(player, CartofoldServerConfig.spyglassRange(), CartofoldServerConfig.spyglassAngle());
+    }
+
+    /**
+     * Explores the cone of the surface in front of a player that looks through a spyglass, with a given range and
+     * angle (see {@link #exploreSpyglass(ServerPlayer)}).
+     *
+     * @param player the player
+     * @param range  the length of the cone, as a multiple of the normal radius
+     * @param angle  the full angle of the cone, in degrees
+     */
+    public void exploreSpyglass(ServerPlayer player, double range, double angle) {
         if (!player.isScoping() || underground(player)) {
             return;
         }
         int radius = normalRadius();
-        SpyglassCone cone = new SpyglassCone(player.getYRot(),
-                SpyglassCone.length(radius, CartofoldServerConfig.spyglassRange()),
-                CartofoldServerConfig.spyglassAngle());
+        SpyglassCone cone = new SpyglassCone(player.getYRot(), SpyglassCone.length(radius, range), angle);
         ServerLevel level = player.serverLevel();
         ExplorationKey key = ExplorationKey.surface(level.dimension());
         LevelData data = data(key);
