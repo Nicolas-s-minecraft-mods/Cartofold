@@ -16,7 +16,9 @@ The [settings](settings.md) select the shape, the corner of the screen and the s
 
 ## Entities
 
-The minimap and the map of the world show the loaded entities near you as dots: the players in white, the hostile mobs in red, the animals and the passive mobs in green, and the items and the vehicles in yellow. The [settings](settings.md#entities) select the kinds. A server can stop each kind (see the [settings of the server](settings.md#settings-of-the-server)).
+The minimap and the map of the world show the loaded entities near you. Each kind has a color: the players in white, the hostile mobs in red, the animals and the passive mobs in green, the villagers in blue, and the items and the vehicles in yellow. The [settings](settings.md#entities) select the kinds. A server can stop each kind (see the [settings of the server](settings.md#settings-of-the-server)).
+
+A mob or a player shows its head, in a frame with the color of its kind. The head comes from the model and the texture of the entity, so the mobs of the other mods also show their heads. A mob with no head in its model shows as a dot with the color of its kind. The other entities show as dots. Each view draws at most 64 heads: the heads of the nearest entities. The farther entities show as dots. The setting `heads` shows dots in place of the heads.
 
 ## Map of the world
 

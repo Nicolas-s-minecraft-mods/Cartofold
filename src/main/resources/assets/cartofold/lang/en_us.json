@@ -178,6 +178,8 @@
   "cartofold.configuration.entities.height": "Height range",
   "cartofold.configuration.entities.height.tooltip": "Show only the entities at most this number of blocks above or below you. 0 shows the entities at all heights.",
   "cartofold.configuration.entities.hidden_kinds": "Hidden kinds of the mods",
+  "cartofold.configuration.entities.heads": "Heads of the mobs",
+  "cartofold.configuration.entities.heads.tooltip": "Show the head of each mob and player, in place of a dot. A mob with no head in its model shows as a dot.",
   "cartofold.worldmap.share": "Share",
   "cartofold.share.title": "Share your map",
   "cartofold.share.help": "The player gets the places that you explored, if they accept.",

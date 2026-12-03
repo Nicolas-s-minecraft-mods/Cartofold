@@ -178,6 +178,8 @@
   "cartofold.configuration.entities.height": "Écart de hauteur",
   "cartofold.configuration.entities.height.tooltip": "Afficher seulement les entités à cette distance au plus au-dessus ou au-dessous de vous, en blocs. 0 affiche les entités à toutes les hauteurs.",
   "cartofold.configuration.entities.hidden_kinds": "Types des mods masqués",
+  "cartofold.configuration.entities.heads": "Têtes des créatures",
+  "cartofold.configuration.entities.heads.tooltip": "Afficher la tête de chaque créature et de chaque joueur, à la place d'un point. Une créature sans tête dans son modèle s'affiche comme un point.",
   "cartofold.worldmap.share": "Partager",
   "cartofold.share.title": "Partager votre carte",
   "cartofold.share.help": "Le joueur reçoit les lieux que vous avez explorés, s'il accepte.",
