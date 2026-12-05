@@ -16,7 +16,7 @@ All the packages are in `io.github.nicolasgoyon.cartofold`.
 | `network` | Common | The payloads. |
 | `paper` | Common | The survey maps. |
 | `server` | Server | The services: exploration, layers, waypoints and banners. |
-| `tile` | Common | The images of the tiles and their levels of detail. |
+| `tile` | Common | The images of the tiles and their levels of detail. The tile pyramid (`TilePos`), the PNG format (`TilePng`) and the tile files (`TileStore`). |
 | `view` | Common | The pure logic of the views: projection, zoom, layout of the names, markers in the world. |
 | `waypoint` | Common | The waypoints and the marks of the banners. |
 
@@ -55,6 +55,14 @@ Only `api`, `api.client` and `view.MapProjection` are part of the public API.
 | `data/cartofold/waypoints/<uuid>.json` | The waypoints of a player. |
 | `data/cartofold/banners/<uuid>.json` | The marked banners of a player. |
 | `<dimension>/caves/<band>/regions` and `.../players` | The exploration data of a band of caves. |
+
+## Files of the client
+
+| Path in the game folder | Content |
+| --- | --- |
+| `cartofold/cache/<world>/<namespace>/<path>/<slice>/r.X.Z.dat` | The regions that the client received (`ClientMapCache`). |
+| `cartofold/tiles/<world>/<namespace>/<path>/<slice>/<level>/t.X.Z.png` | The tile files (`TileStore`). The slice is `surface` or `caves/<band>`. |
+| `cartofold/tiles/<world>/format.txt` | The version of the format of the tile files. |
 
 The vanilla storage of the Overworld keeps the survey maps (`cartofold_survey_map_<id>`).
 
