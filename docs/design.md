@@ -32,7 +32,10 @@ Cartofold is a map mod for Minecraft 1.21.1 (NeoForge). It gives one map engine 
 - The client makes the textures from the regions: one texture for each region, and textures with less detail for the small scales.
 - A change of a region updates only its textures. A cache keeps the textures near the views and frees the others: the textures with no use for 30 seconds, the textures of the regions that the client no longer has, and the oldest textures over 64 MiB.
 - The tile files (`TileStore`) keep the images of the map on the disk of the client, for each world, dimension and slice. A tile is a PNG image of 512 x 512 pixels. The level `k` of the tile pyramid has `2^k` blocks for each pixel, from 1 to 64. A tile of the level 0 covers one region. A tile of a higher level covers the 4 tiles of the level below it.
-- Each PNG file has a chunk `cfMd`. It holds the version of the format, the time of the last sample and the number of chunks of the tile. The file `format.txt` of the world holds the version too. A different version removes the tiles of the world. Newer data for a region removes its tile of the level 0. The views do not use the tile files in this version.
+- Each PNG file has a chunk `cfMd`. It holds the version of the format, the time of the last sample and the number of chunks of the tile. The file `format.txt` of the world holds the version too. A different version removes the tiles of the world. Newer data for a region removes its tile of the level 0.
+- When the client has no data for a region, a view draws the tile file of the region. Thus on entry the map shows at once, also the regions out of the request to the server. The data of the region replaces the tile when it comes.
+- The cache of the regions writes or reads a region. It then also updates the tile of the level 0 of this region, if the tile is missing or older. The reads and the writes run on the IO threads.
+- A view of an operator can ask for all the chunks of a dimension. After this request, the regions of this dimension that get chunks do not go to the disk until the player leaves the world. Thus the disk keeps only the chunks that the player explored.
 
 ### Map view
 
