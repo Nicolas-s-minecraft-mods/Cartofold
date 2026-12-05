@@ -34,7 +34,8 @@ import org.lwjgl.opengl.GL11;
  * The heads of the mobs on the maps. The head comes from the model of the entity and from its texture, so the mobs of
  * the other mods also show their heads. The model gives its head in one of these ways: the interface
  * {@link HeadedModel}, a part with the name {@code head} in a {@link HierarchicalModel}, or the first head part of an
- * {@link AgeableListModel}. A cache keeps the head and its box for each model. A model with no head gives no head:
+ * {@link AgeableListModel}. The frame of the head fits the skull of the head (see {@link MarkerIcons#skull}).
+ * A cache keeps the head and its box for each model. A model with no head gives no head:
  * the entity then shows as a dot.
  */
 final class MobHeads {
@@ -191,39 +192,52 @@ final class MobHeads {
         }
     }
 
-    /** The box of a head in its pose of rest, in units of blocks. */
+    /**
+     * The box of a head in its pose of rest, in units of blocks. The box is the box of the skull (see
+     * {@link MarkerIcons#skull}): the ears, the hats and the snouts can go a little out of the frame.
+     */
     private static Optional<Head> box(ModelPart part) {
-        float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
-        float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        List<float[]> bounds = new ArrayList<>();
+        List<Float> volumes = new ArrayList<>();
         PartPose saved = part.storePose();
         part.resetPose();
         try {
             Vector3f corner = new Vector3f();
             part.visit(new PoseStack(), (pose, path, index, cube) -> {
+                float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE,
+                        -Float.MAX_VALUE, -Float.MAX_VALUE};
                 for (int i = 0; i < 8; i++) {
                     float cx = ((i & 1) == 0 ? cube.minX : cube.maxX) / 16f;
                     float cy = ((i & 2) == 0 ? cube.minY : cube.maxY) / 16f;
                     float cz = ((i & 4) == 0 ? cube.minZ : cube.maxZ) / 16f;
                     pose.pose().transformPosition(cx, cy, cz, corner);
-                    min[0] = Math.min(min[0], corner.x());
-                    min[1] = Math.min(min[1], corner.y());
-                    min[2] = Math.min(min[2], corner.z());
-                    max[0] = Math.max(max[0], corner.x());
-                    max[1] = Math.max(max[1], corner.y());
-                    max[2] = Math.max(max[2], corner.z());
+                    box[0] = Math.min(box[0], corner.x());
+                    box[1] = Math.min(box[1], corner.y());
+                    box[2] = Math.min(box[2], corner.z());
+                    box[3] = Math.max(box[3], corner.x());
+                    box[4] = Math.max(box[4], corner.y());
+                    box[5] = Math.max(box[5], corner.z());
                 }
+                bounds.add(box);
+                volumes.add((cube.maxX - cube.minX) * (cube.maxY - cube.minY) * (cube.maxZ - cube.minZ));
             });
         } finally {
             part.loadPose(saved);
         }
-        if (min[0] > max[0]) {
+        float[] values = new float[volumes.size()];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = volumes.get(i);
+        }
+        int skull = MarkerIcons.skull(values);
+        if (skull < 0) {
             return Optional.empty();
         }
-        float size = Math.max(max[0] - min[0], max[1] - min[1]);
+        float[] box = bounds.get(skull);
+        float size = Math.max(box[3] - box[0], box[4] - box[1]);
         if (size <= 0) {
             return Optional.empty();
         }
-        return Optional.of(new Head(part, (min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2,
+        return Optional.of(new Head(part, (box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2,
                 size));
     }
 }
