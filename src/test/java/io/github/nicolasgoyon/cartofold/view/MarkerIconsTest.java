@@ -36,6 +36,22 @@ class MarkerIconsTest {
     }
 
     @Test
+    void skullIsTheLargestBox() {
+        // A villager head: the head, the hat with the same box, the flat rim of the hat and the nose.
+        assertEquals(0, MarkerIcons.skull(new float[] {640, 640, 256, 8}));
+        // A fox head: the head, two ears and the snout.
+        assertEquals(0, MarkerIcons.skull(new float[] {288, 4, 4, 24}));
+        // A head part with no box of its own: the skull is in a child.
+        assertEquals(1, MarkerIcons.skull(new float[] {0, 144, 4}));
+    }
+
+    @Test
+    void skullIsAbsentWithNoBoxes() {
+        assertEquals(-1, MarkerIcons.skull(new float[] {}));
+        assertEquals(-1, MarkerIcons.skull(new float[] {0}));
+    }
+
+    @Test
     void fitScaleUsesTheLargestSide() {
         assertEquals(16, MarkerIcons.fitScale(0.5f, 0.25f, 8));
         assertEquals(20, MarkerIcons.fitScale(0.25f, 0.4f, 8), 1e-5);
