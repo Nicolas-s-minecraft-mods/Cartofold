@@ -4,6 +4,7 @@ import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -120,6 +121,27 @@ public final class TileStore {
         } catch (IOException e) {
             // A tile that is not valid goes out: the client makes it again.
             Files.deleteIfExists(file);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Reads only the data that a tile shows, with no decode of the pixels.
+     *
+     * @param key  the dimension and the slice
+     * @param tile the tile
+     * @return the data of the tile, or empty if the disk has no valid file for it
+     * @throws IOException if the disk fails
+     */
+    public Optional<TileMeta> readMeta(ExplorationKey key, TilePos tile) throws IOException {
+        try {
+            return Optional.of(TilePng.readMeta(Files.readAllBytes(file(key, tile))));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            if (e instanceof FileSystemException) {
+                throw e;
+            }
             return Optional.empty();
         }
     }

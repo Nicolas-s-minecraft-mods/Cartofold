@@ -41,6 +41,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  *       next view reads it from the disk again.</li>
  *   <li>The changed regions go to the disk every {@link #FLUSH_TICKS} ticks, when they go out of the memory, and when
  *       the player leaves the world.</li>
+ *   <li>Each region that the cache writes or reads also updates its tile file (see {@link DiskTiles}), if the tile
+ *       is missing or older.</li>
  *   <li>Before the identifier of the world, the client waits {@link #WAIT_TICKS} ticks at most. With no identifier,
  *       the client has no cache: the server sends all the chunks, as with an empty cache.</li>
  * </ul>
@@ -72,6 +74,7 @@ public final class ClientMapCache {
         folder = root.resolve(world.toString());
         closed = false;
         FILES.clear();
+        DiskTiles.open(world);
         ClientExploration.get().onEvictions(ClientMapCache::write);
     }
 
@@ -96,7 +99,8 @@ public final class ClientMapCache {
             Path file = file(base, key, pos);
             // A write of this file that runs now ends before the read. The read reports its end in the store.
             var unused = WRITES.getOrDefault(file, CompletableFuture.completedFuture(null))
-                    .thenApplyAsync(ignored -> read(file, pos), Util.ioPool())
+                    .thenApplyAsync(ignored -> read(file, pos).map(region -> new Read(region,
+                            DiskTiles.stale(key, region))), Util.ioPool())
                     .whenComplete((region, error) -> Minecraft.getInstance().execute(() -> {
                         LOADING.remove(id);
                         if (!base.equals(folder)) {
@@ -105,11 +109,27 @@ public final class ClientMapCache {
                         boolean success = region != null && region.isPresent();
                         FILES.read(key, pos, success);
                         if (success) {
-                            store.putCached(key, region.get());
+                            if (region.get().staleTile()) {
+                                // A copy: the store changes the region on this thread, and the tile uses it on an
+                                // IO thread.
+                                DiskTiles.save(key, region.get().region().copy(), northOf(key, pos),
+                                        CompletableFuture.completedFuture(null));
+                            }
+                            store.putCached(key, region.get().region());
                         }
                     }));
         }
         return false;
+    }
+
+    /** A region from the cache, and true if its tile on the disk is missing or older. */
+    private record Read(MapRegion region, boolean staleTile) {
+    }
+
+    /** A copy of the region to the north of a region, or null. */
+    @Nullable
+    private static MapRegion northOf(ExplorationKey key, RegionPos pos) {
+        return ClientExploration.get().copy(key, new RegionPos(pos.x(), pos.z() - 1)).orElse(null);
     }
 
     /** The regions of a slice in the folder of the cache. */
@@ -162,6 +182,7 @@ public final class ClientMapCache {
         }
         Path file = file(base, key, region.pos());
         FILES.written(key, region.pos());
+        DiskTiles.save(key, region, northOf(key, region.pos()), CompletableFuture.completedFuture(null));
         WRITES.compute(file, (path, previous) -> (previous == null ? CompletableFuture.<Void>completedFuture(null)
                 : previous).thenRunAsync(() -> {
                     try {
@@ -192,6 +213,7 @@ public final class ClientMapCache {
         closed = false;
         ticks = 0;
         FILES.clear();
+        DiskTiles.close();
     }
 
     @SubscribeEvent

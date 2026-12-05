@@ -128,6 +128,19 @@ class TileStoreTest {
     }
 
     @Test
+    void theMetaOfATileReadsAlone() throws IOException {
+        TileStore store = new TileStore(root);
+        store.open();
+        TilePos pos = new TilePos(0, 1, 1);
+
+        assertTrue(store.readMeta(SURFACE, pos).isEmpty());
+        store.write(SURFACE, pos, tile(0xFF000000, new TileMeta(12, 4)));
+        assertEquals(Optional.of(new TileMeta(12, 4)), store.readMeta(SURFACE, pos));
+        Files.write(store.file(SURFACE, pos), new byte[] {9});
+        assertTrue(store.readMeta(SURFACE, pos).isEmpty());
+    }
+
+    @Test
     void aDimensionCannotLeaveTheRoot() {
         TileStore store = new TileStore(root);
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION,

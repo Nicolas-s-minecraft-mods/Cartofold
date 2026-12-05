@@ -39,6 +39,8 @@ public final class ClientExploration {
     private static final ClientExploration INSTANCE = new ClientExploration();
 
     private final Map<ExplorationKey, Map<RegionPos, Versioned>> dimensions = new HashMap<>();
+    /** The dimensions with a request for all the chunks in this game (see {@link #allChunks}). */
+    private final Set<ResourceKey<Level>> allChunks = new HashSet<>();
     private long version;
     /** Gets the regions with changes that go out of the store: the cache writes them. */
     private Evictions evictions = (key, region) -> {
@@ -56,6 +58,8 @@ public final class ClientExploration {
         long version;
         /** True if the region changed since the last write to the cache. */
         boolean unsaved;
+        /** True if the region can have chunks that the player did not explore: it never goes to the cache. */
+        boolean unexplored;
 
         Versioned(MapRegion region) {
             this.region = region;
@@ -83,6 +87,7 @@ public final class ClientExploration {
      */
     public synchronized void accept(ExplorationChunksPayload payload) {
         Map<RegionPos, Versioned> regions = dimensions.computeIfAbsent(payload.key(), key -> new HashMap<>());
+        boolean unexplored = allChunks.contains(payload.key().dimension());
         version++;
         for (ExplorationChunksPayload.Chunk chunk : payload.chunks()) {
             RegionPos pos = RegionPos.ofChunk(chunk.x(), chunk.z());
@@ -90,7 +95,19 @@ public final class ClientExploration {
             versioned.region.put(chunk.x(), chunk.z(), chunk.columns(), chunk.sampled());
             versioned.version = version;
             versioned.unsaved = true;
+            versioned.unexplored |= unexplored;
         }
+    }
+
+    /**
+     * Records a request for all the chunks of a dimension, also the chunks that the player did not explore (a view of
+     * an operator). Until the player leaves the world, the regions of this dimension that get chunks never go to the
+     * cache on the disk: the cache keeps only the explored chunks.
+     *
+     * @param dimension the dimension of the request
+     */
+    public synchronized void allChunks(ResourceKey<Level> dimension) {
+        allChunks.add(dimension);
     }
 
     /**
@@ -168,7 +185,9 @@ public final class ClientExploration {
         dimensions.forEach((key, regions) -> regions.values().forEach(versioned -> {
             if (versioned.unsaved) {
                 versioned.unsaved = false;
-                consumer.evicted(key, versioned.region.copy());
+                if (!versioned.unexplored) {
+                    consumer.evicted(key, versioned.region.copy());
+                }
             }
         }));
     }
@@ -181,6 +200,11 @@ public final class ClientExploration {
     /** The data of a region of a slice, or empty if the client has no chunk of it. */
     public synchronized Optional<MapRegion> region(ExplorationKey key, RegionPos pos) {
         return Optional.ofNullable(dimensions.getOrDefault(key, Map.of()).get(pos)).map(used -> used.region);
+    }
+
+    /** A copy of the data of a region, for a use on another thread, or empty if the client has no chunk of it. */
+    public synchronized Optional<MapRegion> copy(ExplorationKey key, RegionPos pos) {
+        return region(key, pos).map(MapRegion::copy);
     }
 
     /** The version of a region of the surface (see {@link #version(ExplorationKey, RegionPos)}). */
@@ -225,7 +249,7 @@ public final class ClientExploration {
         candidates.sort(Comparator.comparingLong(Candidate::version));
         for (Candidate candidate : candidates.subList(0, Math.min(excess, candidates.size()))) {
             Versioned removed = dimensions.get(candidate.dimension()).remove(candidate.pos());
-            if (removed != null && removed.unsaved) {
+            if (removed != null && removed.unsaved && !removed.unexplored) {
                 evictions.evicted(candidate.dimension(), removed.region);
             }
         }
@@ -241,6 +265,7 @@ public final class ClientExploration {
     /** Removes all the data, when the client leaves a world. */
     public synchronized void clear() {
         dimensions.clear();
+        allChunks.clear();
         version++;
     }
 }

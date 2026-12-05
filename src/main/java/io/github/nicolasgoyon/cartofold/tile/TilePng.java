@@ -196,6 +196,37 @@ public final class TilePng {
         }
     }
 
+    /**
+     * Reads only the {@link TileMeta} of a tile, with no decode of the pixels.
+     *
+     * @param bytes the bytes of the PNG file
+     * @return the data that the tile shows
+     * @throws IOException if the file is not a tile of the format {@link #FORMAT}
+     */
+    public static TileMeta readMeta(byte[] bytes) throws IOException {
+        if (bytes.length < SIGNATURE.length || !Arrays.equals(Arrays.copyOf(bytes, SIGNATURE.length), SIGNATURE)) {
+            throw new IOException("The file is not a PNG image");
+        }
+        ByteBuffer buffer = ByteBuffer.wrap(bytes);
+        buffer.position(SIGNATURE.length);
+        while (buffer.remaining() >= 12) {
+            int length = buffer.getInt();
+            byte[] type = new byte[4];
+            buffer.get(type);
+            if (length < 0 || length > buffer.remaining() - 4) {
+                throw new IOException("A chunk has the length " + length);
+            }
+            if (META.equals(new String(type, StandardCharsets.US_ASCII))) {
+                if (length != META_LENGTH || buffer.getInt() != FORMAT) {
+                    throw new IOException("The tile has another version of the format");
+                }
+                return new TileMeta(buffer.getLong(), Math.max(0, buffer.getInt()));
+            }
+            buffer.position(buffer.position() + length + 4);
+        }
+        throw new IOException("The tile has no data of Cartofold");
+    }
+
     private static int header(ByteBuffer buffer, int length) throws IOException {
         if (length != 13) {
             throw new IOException("The header has the length " + length);
