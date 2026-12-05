@@ -91,4 +91,21 @@ class WorldMapStateTest {
         assertTrue(state.follows());
         assertEquals(40, state.centerZ(), EPSILON);
     }
+
+    @Test
+    void theFarthestZoomShowsMoreThan16000Blocks() {
+        // A window of 854 x 480 pixels with a GUI scale of 2: 427 units of the screen.
+        WorldMapState state = new WorldMapState(0, 0, WorldMapState.MIN_SCALE);
+        double[] bounds = state.projection(0, 0, 427, 240).blockBounds();
+
+        assertTrue(bounds[2] - bounds[0] >= 16_000, "The view shows " + (bounds[2] - bounds[0]) + " blocks");
+    }
+
+    @Test
+    void entityMarkersHideAtAFarZoom() {
+        assertTrue(new WorldMapState(0, 0, 1).showsEntities());
+        assertTrue(new WorldMapState(0, 0, WorldMapState.ENTITIES_MIN_SCALE).showsEntities());
+        assertFalse(new WorldMapState(0, 0, WorldMapState.ENTITIES_MIN_SCALE / 2).showsEntities());
+        assertFalse(new WorldMapState(0, 0, WorldMapState.MIN_SCALE).showsEntities());
+    }
 }

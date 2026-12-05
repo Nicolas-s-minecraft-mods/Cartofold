@@ -8,59 +8,84 @@ import io.github.nicolasgoyon.cartofold.tile.TileImage;
 import io.github.nicolasgoyon.cartofold.tile.TileMeta;
 import io.github.nicolasgoyon.cartofold.tile.TilePng;
 import io.github.nicolasgoyon.cartofold.tile.TilePos;
+import io.github.nicolasgoyon.cartofold.tile.TilePyramid;
 import io.github.nicolasgoyon.cartofold.tile.TileStore;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 
 /**
  * The tile files of the map on the disk of the client (see {@link TileStore}): the views show them before the data of
- * the regions comes.
+ * the regions comes, and the far views show only them.
  *
  * <ul>
  *   <li>The folder is {@code cartofold/tiles/<world>} in the folder of the game. The cache of the regions (see
  *       {@link ClientMapCache}) opens and closes it.</li>
- *   <li>A view that has no data for a region asks for its tile ({@link #pixels}). An IO thread reads the file and
- *       makes the pixels of the level of detail. The view gets them at a later frame.</li>
+ *   <li>A view asks for a tile ({@link #pixels}). An IO thread reads the file and makes the pixels. The view gets them
+ *       at a later frame.</li>
  *   <li>The cache of the regions gives each region that it writes or reads. An IO thread makes the tile of the level 0
- *       again when the file is missing or older than the region.</li>
+ *       again when the file is missing or older than the region. It then makes the tiles of the higher levels again,
+ *       from the level 1 to the highest level (see {@link TilePyramid}).</li>
+ *   <li>When the folder of the tiles is new, an IO thread makes the tiles of all the regions of the cache.</li>
  *   <li>The reads and the writes run on the IO threads, never on the render thread.</li>
  * </ul>
  *
- * <p>Use the methods on the render thread.
+ * <p>Use the methods on the render thread, except where the documentation of a method says another thread.
  */
 public final class DiskTiles {
     @Nullable
     private static volatile TileStore store;
-    /** The pixels that an IO thread read, for each tile and level of detail. */
-    private static final Map<Key, int[]> READY = new HashMap<>();
-    /** The tiles that an IO thread reads now. */
-    private static final Set<Key> LOADING = new HashSet<>();
-    /** The regions with no tile on the disk. A write removes its region from this set. */
-    private static final Set<Region> MISSING = new HashSet<>();
     /** The open of the store: the reads and the writes wait for it. */
     private static volatile CompletableFuture<Void> opened = CompletableFuture.completedFuture(null);
+    /** The pixels that an IO thread read, for each request. */
+    private static final Map<Key, int[]> READY = new HashMap<>();
+    /** The requests that an IO thread reads now. */
+    private static final Set<Key> LOADING = new HashSet<>();
+    /** The tiles with no file on the disk. A write removes its tile from this set. */
+    private static final Set<Tile> MISSING = new HashSet<>();
+    /** The tiles of the higher levels to make again. */
+    private static final Set<Tile> DIRTY = ConcurrentHashMap.newKeySet();
+    private static final AtomicBoolean BUILDING = new AtomicBoolean();
+    /** The number of the last write of each tile: a view reads a tile again when this number changes. */
+    private static final Map<Tile, Long> WRITTEN = new ConcurrentHashMap<>();
+    private static final AtomicLong WRITES = new AtomicLong();
 
-    private record Key(ExplorationKey slice, RegionPos pos, int lod) {
+    /** A tile of a slice. */
+    private record Tile(ExplorationKey slice, TilePos pos) {
     }
 
-    private record Region(ExplorationKey slice, RegionPos pos) {
+    /** A request: a tile and the level of detail of its pixels (see {@link TileImage}). */
+    private record Key(Tile tile, int lod) {
     }
 
     private DiskTiles() {
     }
 
-    /** Opens the tiles of a world. */
-    static void open(UUID world) {
+    /**
+     * Opens the tiles of a world.
+     *
+     * @param world the identifier of the world
+     * @param cache the folder of the cache of the regions of the world
+     */
+    static void open(UUID world, Path cache) {
         clear();
         Path root = Minecraft.getInstance().gameDirectory.toPath().resolve(Cartofold.MOD_ID).resolve("tiles")
                 .resolve(world.toString());
@@ -68,8 +93,10 @@ public final class DiskTiles {
         store = next;
         opened = CompletableFuture.runAsync(() -> {
             try {
-                if (next.open()) {
-                    Cartofold.LOGGER.info("The map tiles {} have another format: the client makes them again", root);
+                boolean fresh = !Files.isRegularFile(root.resolve(TileStore.FORMAT_FILE));
+                if (next.open() || fresh) {
+                    Cartofold.LOGGER.info("The client makes the map tiles {} from the cache {}", root, cache);
+                    var unused = CompletableFuture.runAsync(() -> convert(next, cache), Util.ioPool());
                 }
             } catch (IOException e) {
                 Cartofold.LOGGER.warn("The map tiles {} cannot be opened", root, e);
@@ -87,11 +114,13 @@ public final class DiskTiles {
         READY.clear();
         LOADING.clear();
         MISSING.clear();
+        DIRTY.clear();
+        WRITTEN.clear();
     }
 
     /**
-     * The pixels of the tile of a region at a level of detail, from the disk. The first call starts the read: a later
-     * call gets the pixels. The pixels go out of this class when a call gets them.
+     * The pixels of the tile of a region at a level of detail. The first call starts the read: a later call gets the
+     * pixels. The pixels go out of this class when a call gets them.
      *
      * @param slice the dimension and the slice
      * @param pos   the region
@@ -99,16 +128,36 @@ public final class DiskTiles {
      * @return the pixels in ABGR, or empty while the read runs or if the disk has no tile
      */
     public static Optional<int[]> pixels(ExplorationKey slice, RegionPos pos, int lod) {
+        return pixels(new Key(new Tile(slice, TilePos.ofRegion(pos)), lod));
+    }
+
+    /**
+     * The pixels of a tile of the tile pyramid, {@link TilePos#PIXELS} on each side (see {@link #pixels(ExplorationKey,
+     * RegionPos, int)}).
+     *
+     * @param slice the dimension and the slice
+     * @param tile  the tile
+     * @return the pixels in ABGR, or empty while the read runs or if the disk has no tile
+     */
+    public static Optional<int[]> pixels(ExplorationKey slice, TilePos tile) {
+        return pixels(new Key(new Tile(slice, tile), 0));
+    }
+
+    /** The number of the last write of a tile, or 0. A view reads the tile again when this number changes. */
+    public static long written(ExplorationKey slice, TilePos tile) {
+        return WRITTEN.getOrDefault(new Tile(slice, tile), 0L);
+    }
+
+    private static Optional<int[]> pixels(Key key) {
         TileStore current = store;
-        Key key = new Key(slice, pos, lod);
         int[] ready = READY.remove(key);
         if (ready != null || current == null) {
             return Optional.ofNullable(ready);
         }
-        if (MISSING.contains(new Region(slice, pos)) || !LOADING.add(key)) {
+        if (MISSING.contains(key.tile()) || !LOADING.add(key)) {
             return Optional.empty();
         }
-        var unused = opened.thenApplyAsync(ignored -> read(current, slice, pos, lod), Util.ioPool())
+        var unused = opened.thenApplyAsync(ignored -> read(current, key), Util.ioPool())
                 .whenComplete((pixels, error) -> Minecraft.getInstance().execute(() -> {
                     if (store != current || !LOADING.remove(key)) {
                         return;
@@ -116,17 +165,18 @@ public final class DiskTiles {
                     if (pixels != null && pixels.isPresent()) {
                         READY.put(key, pixels.get());
                     } else {
-                        MISSING.add(new Region(slice, pos));
+                        MISSING.add(key.tile());
                     }
                 }));
         return Optional.empty();
     }
 
-    private static Optional<int[]> read(TileStore current, ExplorationKey slice, RegionPos pos, int lod) {
+    private static Optional<int[]> read(TileStore current, Key key) {
         try {
-            return current.read(slice, TilePos.ofRegion(pos)).map(tile -> TileImage.sample(tile.pixels(), lod));
+            return current.read(key.tile().slice(), key.tile().pos())
+                    .map(tile -> key.lod() == 0 ? tile.pixels() : TileImage.sample(tile.pixels(), key.lod()));
         } catch (IOException e) {
-            Cartofold.LOGGER.warn("The map tile {} {} cannot be read", slice, pos, e);
+            Cartofold.LOGGER.warn("The map tile {} cannot be read", key.tile(), e);
             return Optional.empty();
         }
     }
@@ -141,9 +191,10 @@ public final class DiskTiles {
      */
     static boolean stale(ExplorationKey slice, MapRegion region) {
         TileStore current = store;
-        if (current == null) {
-            return false;
-        }
+        return current != null && stale(current, slice, region);
+    }
+
+    private static boolean stale(TileStore current, ExplorationKey slice, MapRegion region) {
         TileMeta meta = TileMeta.of(region);
         try {
             opened.join();
@@ -156,36 +207,130 @@ public final class DiskTiles {
     }
 
     /**
-     * Writes the tile of a region on an IO thread, if the file is missing or older than the region.
+     * Writes the tile of a region on an IO thread, if the file is missing or older than the region. The tiles of the
+     * higher levels then change too.
      *
      * @param slice  the dimension and the slice
      * @param region the region: a copy, or a region that no thread changes
      * @param north  a copy of the region to the north, for the shade of the first row, or null
-     * @param after  the task to wait for before the write, for example the read of the region
      */
-    static void save(ExplorationKey slice, MapRegion region, @Nullable MapRegion north, CompletableFuture<?> after) {
+    static void save(ExplorationKey slice, MapRegion region, @Nullable MapRegion north) {
         TileStore current = store;
         if (current == null) {
             return;
         }
-        Region id = new Region(slice, region.pos());
-        var unused = CompletableFuture.allOf(opened, after).thenRunAsync(() -> {
-            TilePos tile = TilePos.ofRegion(region.pos());
-            TileMeta meta = TileMeta.of(region);
-            try {
-                if (meta.chunks() == 0 || current.readMeta(slice, tile).filter(saved -> saved.covers(meta))
-                        .isPresent()) {
-                    return;
-                }
-                current.write(slice, tile, new TilePng.Tile(TilePos.PIXELS, TileImage.render(region, north, 0),
-                        meta));
-            } catch (IOException e) {
-                Cartofold.LOGGER.warn("The map tile {} {} cannot be written", slice, region.pos(), e);
+        var unused = opened.thenRunAsync(() -> write(current, slice, region, north), Util.ioPool());
+    }
+
+    /** Writes the tile of a region, if it is missing or older. Runs on an IO thread. */
+    private static void write(TileStore current, ExplorationKey slice, MapRegion region, @Nullable MapRegion north) {
+        TilePos tile = TilePos.ofRegion(region.pos());
+        TileMeta meta = TileMeta.of(region);
+        try {
+            if (meta.chunks() == 0 || current.readMeta(slice, tile).filter(saved -> saved.covers(meta)).isPresent()) {
+                return;
             }
-        }, Util.ioPool()).whenComplete((ignored, error) -> Minecraft.getInstance().execute(() -> {
+            current.write(slice, tile, new TilePng.Tile(TilePos.PIXELS, TileImage.render(region, north, 0), meta));
+        } catch (IOException e) {
+            Cartofold.LOGGER.warn("The map tile {} {} cannot be written", slice, region.pos(), e);
+            return;
+        }
+        written(current, new Tile(slice, tile));
+        DIRTY.add(new Tile(slice, tile.parent()));
+        build(current);
+    }
+
+    /** Records the write of a tile: the views read it again. Runs on any thread. */
+    private static void written(TileStore current, Tile tile) {
+        if (store != current) {
+            return;
+        }
+        WRITTEN.put(tile, WRITES.incrementAndGet());
+        Minecraft.getInstance().execute(() -> {
             if (store == current) {
-                MISSING.remove(id);
+                MISSING.remove(tile);
             }
-        }));
+        });
+    }
+
+    /** Starts the build of the tiles of the higher levels, if no build runs now. */
+    private static void build(TileStore current) {
+        if (BUILDING.compareAndSet(false, true)) {
+            var unused = CompletableFuture.runAsync(() -> {
+                try {
+                    buildDirty(current);
+                } finally {
+                    BUILDING.set(false);
+                }
+                if (!DIRTY.isEmpty() && store == current) {
+                    build(current);
+                }
+            }, Util.ioPool());
+        }
+    }
+
+    /** Makes the dirty tiles again, the lowest level first: a parent waits for its children. Runs on an IO thread. */
+    private static void buildDirty(TileStore current) {
+        while (!DIRTY.isEmpty() && store == current) {
+            int level = DIRTY.stream().mapToInt(tile -> tile.pos().level()).min().orElseThrow();
+            List<Tile> tiles = DIRTY.stream().filter(tile -> tile.pos().level() == level)
+                    .sorted(Comparator.comparingInt((Tile tile) -> tile.pos().z()).thenComparingInt(t -> t.pos().x()))
+                    .toList();
+            for (Tile tile : tiles) {
+                DIRTY.remove(tile);
+                try {
+                    List<TilePng.Tile> children = new ArrayList<>();
+                    for (TilePos child : tile.pos().children()) {
+                        children.add(current.read(tile.slice(), child).orElse(null));
+                    }
+                    TilePng.Tile parent = TilePyramid.parent(children);
+                    if (parent == null) {
+                        Files.deleteIfExists(current.file(tile.slice(), tile.pos()));
+                    } else {
+                        current.write(tile.slice(), tile.pos(), parent);
+                    }
+                    written(current, tile);
+                    if (!tile.pos().top()) {
+                        DIRTY.add(new Tile(tile.slice(), tile.pos().parent()));
+                    }
+                } catch (IOException e) {
+                    Cartofold.LOGGER.warn("The map tile {} cannot be made", tile, e);
+                }
+            }
+        }
+    }
+
+    /** Makes the tiles of all the regions of the cache of the regions. Runs on an IO thread. */
+    private static void convert(TileStore current, Path cache) {
+        if (!Files.isDirectory(cache)) {
+            return;
+        }
+        List<Path> files;
+        try (Stream<Path> paths = Files.walk(cache)) {
+            files = paths.filter(Files::isRegularFile).toList();
+        } catch (IOException e) {
+            Cartofold.LOGGER.warn("The map cache {} cannot be listed", cache, e);
+            return;
+        }
+        int count = 0;
+        for (Path file : files) {
+            if (store != current) {
+                return;
+            }
+            Optional<Map.Entry<ExplorationKey, RegionPos>> entry = CacheFiles.parse(cache.relativize(file));
+            if (entry.isEmpty()) {
+                continue;
+            }
+            try (InputStream in = Files.newInputStream(file)) {
+                MapRegion region = MapRegion.read(entry.get().getValue(), in);
+                if (stale(current, entry.get().getKey(), region)) {
+                    write(current, entry.get().getKey(), region, null);
+                    count++;
+                }
+            } catch (IOException e) {
+                Cartofold.LOGGER.warn("The map cache {} cannot be read", file, e);
+            }
+        }
+        Cartofold.LOGGER.info("The client made {} map tiles from the cache {}", count, cache);
     }
 }

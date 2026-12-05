@@ -4,8 +4,10 @@ package io.github.nicolasgoyon.cartofold.view;
  * The center and the scale of the map of the world. The state follows the player until the player moves the map.
  */
 public final class WorldMapState {
-    /** The smallest scale: one unit of the screen for 8 blocks. */
-    public static final double MIN_SCALE = 1.0 / 8;
+    /** The smallest scale: one unit of the screen for 64 blocks. */
+    public static final double MIN_SCALE = 1.0 / 64;
+    /** Below this scale (one unit of the screen for 8 blocks), the map shows no entity markers. */
+    public static final double ENTITIES_MIN_SCALE = 1.0 / 8;
     /** The largest scale: 8 units of the screen for one block. */
     public static final double MAX_SCALE = 8;
     /** Each step of the wheel multiplies or divides the scale by this factor. */
@@ -39,6 +41,14 @@ public final class WorldMapState {
 
     public double scale() {
         return scale;
+    }
+
+    /**
+     * True if the map shows the entity markers (mobs, items) at this scale. The names and the borders of the layers
+     * show at all the scales.
+     */
+    public boolean showsEntities() {
+        return scale >= ENTITIES_MIN_SCALE;
     }
 
     /** True while the center follows the player. */

@@ -36,7 +36,7 @@ Press **M** to open the map of the world.
 | Action | Control |
 | --- | --- |
 | Move the map | Drag with the mouse, or use the arrow keys |
-| Zoom | Mouse wheel |
+| Zoom (up to 64 blocks for one unit of the screen) | Mouse wheel |
 | Center the map on you | Space |
 | Add a waypoint, or change a waypoint | Right click |
 | Click a marker of a layer | Left click |
