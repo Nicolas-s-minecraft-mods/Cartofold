@@ -127,4 +127,23 @@ class ClientExplorationTest {
 
         assertEquals(List.of(new RegionPos(0, 0)), saved);
     }
+
+    /** After a request for all the chunks, the regions that get chunks never go to the cache on the disk. */
+    @Test
+    void regionsWithUnexploredChunksDoNotGoToTheCache() {
+        ClientExploration store = new ClientExploration();
+        List<RegionPos> saved = new java.util.ArrayList<>();
+        store.accept(chunk(0, 0, 3, 500));
+        store.allChunks(NETHER);
+        store.accept(chunk(40, 0, 3, 500));
+        store.allChunks(OVERWORLD);
+        store.accept(chunk(80, 0, 3, 500));
+        store.accept(chunk(1, 0, 3, 600));
+
+        store.takeUnsaved((key, region) -> saved.add(region.pos()));
+        store.retain(Map.of());
+
+        assertEquals(List.of(new RegionPos(1, 0)), saved);
+        assertTrue(store.region(OVERWORLD, new RegionPos(2, 0)).isPresent(), "The views still show the region");
+    }
 }

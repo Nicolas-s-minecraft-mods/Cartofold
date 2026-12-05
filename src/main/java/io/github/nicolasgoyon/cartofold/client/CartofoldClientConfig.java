@@ -98,6 +98,8 @@ public final class CartofoldClientConfig {
     public static final ModConfigSpec.EnumValue<BannerViews> BANNER_VIEWS;
     public static final ModConfigSpec.DoubleValue MARKER_SCALE;
     public static final ModConfigSpec.EnumValue<Resolution> RESOLUTION;
+    public static final ModConfigSpec.BooleanValue TILE_CACHE;
+    public static final ModConfigSpec.IntValue TILE_CACHE_SIZE;
     /** For each kind of entity: true if the minimap shows it. */
     public static final Map<EntityKind, ModConfigSpec.BooleanValue> ENTITIES = new EnumMap<>(EntityKind.class);
     /** For each kind of entity: true if the map of the world shows it. */
@@ -181,6 +183,13 @@ public final class CartofoldClientConfig {
         RESOLUTION = builder.comment("The resolution of the land on the minimap, on the map of the world and in the map"
                 + " frames. A lower resolution uses less memory.").translation("cartofold.configuration.maps.resolution")
                 .defineEnum("resolution", Resolution.FULL);
+        TILE_CACHE = builder.comment("Keep the images of the map on the disk. The map then shows at once when you"
+                + " enter a world, and the far zoom shows the explored areas.")
+                .translation("cartofold.configuration.maps.tile_cache").define("tileCache", true);
+        TILE_CACHE_SIZE = builder.comment("The largest size of the images of the map on the disk, for all the worlds,"
+                + " in MiB. Over this size, the images with the oldest use go out.")
+                .translation("cartofold.configuration.maps.tile_cache_size")
+                .defineInRange("tileCacheSize", 512, 16, 65536);
         builder.pop();
         builder.translation("cartofold.configuration.hud").push("hud");
         HUD = builder.comment("Show the waypoints and the markers in the world.")

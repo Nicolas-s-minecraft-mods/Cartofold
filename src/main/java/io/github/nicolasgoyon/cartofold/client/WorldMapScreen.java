@@ -6,6 +6,7 @@ import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import io.github.nicolasgoyon.cartofold.data.MapSlice;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
+import io.github.nicolasgoyon.cartofold.network.ExplorationRequestPayload;
 import io.github.nicolasgoyon.cartofold.network.MarkerClickPayload;
 import io.github.nicolasgoyon.cartofold.view.FooterLayout;
 import io.github.nicolasgoyon.cartofold.view.MapProjection;
@@ -25,7 +26,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -120,7 +120,7 @@ public final class WorldMapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("cartofold.worldmap.settings"), button -> {
             if (minecraft != null) {
                 ModList.get().getModContainerById(Cartofold.MOD_ID).ifPresent(container ->
-                        minecraft.setScreen(new ConfigurationScreen(container, this)));
+                        minecraft.setScreen(SettingsScreens.create(container, this)));
             }
         }).bounds(width - SETTINGS_WIDTH - 6, 4, SETTINGS_WIDTH, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("cartofold.worldmap.layers"),
@@ -150,14 +150,17 @@ public final class WorldMapScreen extends Screen {
         state.track(position.x, position.z);
         MapProjection projection = projection();
         ExplorationKey key = new ExplorationKey(dimension, slice);
-        ExplorationRequests.view(this, key, projection.regions());
+        // A far view asks only for the regions near its center: the tiles of the disk show the other regions.
+        ExplorationRequests.view(this, key, projection.regionsNearCenter(ExplorationRequestPayload.MAX_REGIONS));
         graphics.fill(0, 0, width, height, BACKGROUND);
         graphics.flush();
         MapLabels labels = new MapLabels(LayerRenderer.markerAt(dimension, projection, MapViewKind.WORLD_MAP,
                 layer -> true, mouseX, mouseY).map(LayerRenderer.Hit::key).orElse(null),
                 selected == null ? Set.of() : Set.of(selected));
         MapView.render(graphics, key, projection, MapViewKind.WORLD_MAP, layer -> true, labels);
-        EntityMarkers.render(graphics, dimension, projection, MapViewKind.WORLD_MAP, partialTick, labels);
+        if (state.showsEntities()) {
+            EntityMarkers.render(graphics, dimension, projection, MapViewKind.WORLD_MAP, partialTick, labels);
+        }
         if (CartofoldClientConfig.WORLD_MAP_WAYPOINTS.get()) {
             WaypointMarkers.renderWorldMap(graphics, dimension, projection,
                     CartofoldClientConfig.WORLD_MAP_WAYPOINT_NAMES.get() ? labels : null, mouseX, mouseY);

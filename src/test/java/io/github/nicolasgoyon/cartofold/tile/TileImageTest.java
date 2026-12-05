@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.cartofold.tile;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.nicolasgoyon.cartofold.data.ChunkColumns;
@@ -95,5 +96,35 @@ class TileImageTest {
         TileImage.render(empty, null, 0, pixels);
 
         assertArrayEquals(TileImage.render(empty, null, 0), pixels);
+    }
+
+    @Test
+    void sampleTakesThePixelAtTheCenterOfEachCell() {
+        int[] full = new int[512 * 512];
+        for (int i = 0; i < full.length; i++) {
+            full[i] = i;
+        }
+
+        int[] level2 = TileImage.sample(full, 2);
+
+        assertEquals(128 * 128, level2.length);
+        assertEquals(2 + 2 * 512, level2[0]);
+        assertEquals(6 + 2 * 512, level2[1]);
+        assertEquals(2 + 6 * 512, level2[128]);
+        assertSame(full, TileImage.sample(full, 0));
+        assertThrows(IllegalArgumentException.class, () -> TileImage.sample(new int[16], 1));
+    }
+
+    @Test
+    void sampleOfARenderGivesTheRenderOfTheLevel() {
+        MapRegion region = new MapRegion(new RegionPos(0, 0));
+        region.put(1, 1, flat(MapColor.GRASS, 64, 0), 1);
+        region.put(2, 1, flat(MapColor.WATER, 60, 2), 1);
+
+        int[] sampled = TileImage.sample(TileImage.render(region, null, 0), 1);
+
+        // On flat land and water, the shade does not depend on the level.
+        assertEquals(MapColor.GRASS.calculateRGBColor(MapColor.Brightness.NORMAL), sampled[8 + 8 * 256]);
+        assertEquals(0, sampled[0]);
     }
 }
