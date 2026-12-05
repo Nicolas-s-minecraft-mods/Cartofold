@@ -26,7 +26,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -121,7 +120,7 @@ public final class WorldMapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("cartofold.worldmap.settings"), button -> {
             if (minecraft != null) {
                 ModList.get().getModContainerById(Cartofold.MOD_ID).ifPresent(container ->
-                        minecraft.setScreen(new ConfigurationScreen(container, this)));
+                        minecraft.setScreen(SettingsScreens.create(container, this)));
             }
         }).bounds(width - SETTINGS_WIDTH - 6, 4, SETTINGS_WIDTH, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("cartofold.worldmap.layers"),
