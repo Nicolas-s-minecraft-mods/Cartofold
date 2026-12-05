@@ -90,6 +90,24 @@ public final class MarkerIcons {
     }
 
     /**
+     * Selects the skull of a head: the box with the largest volume in the head part and its children. The frame of the
+     * head icon uses only the skull. Thus the small boxes (ears, horns, snouts) and the flat boxes (hat rims) do not
+     * change the size and the center of the frame.
+     *
+     * @param volumes the volumes of the boxes, the boxes of a part before the boxes of its children
+     * @return the index of the skull, or -1 if there are no boxes. Of two equal volumes, the first box is the skull.
+     */
+    public static int skull(float[] volumes) {
+        int best = -1;
+        for (int i = 0; i < volumes.length; i++) {
+            if (volumes[i] > 0 && (best < 0 || volumes[i] > volumes[best])) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
      * Finds the head in the parts of a model. The model gives the path of each part with boxes, for example
      * {@code /body/head/nose}. The result is the part with the name {@code head} that is nearest to the root.
      *
