@@ -95,6 +95,33 @@ public final class TileImage {
         return pixels;
     }
 
+    /**
+     * Makes the pixels of a level of detail from the pixels of the level 0: each pixel of the result is the pixel at the
+     * center of its cell, as in {@link #render}.
+     *
+     * @param full the pixels of the level 0, {@link MapRegion#SIZE} pixels on each side
+     * @param lod  the level of detail
+     * @return the pixels of the level of detail: the same array for the level 0
+     */
+    public static int[] sample(int[] full, int lod) {
+        int size = size(lod);
+        if (full.length != MapRegion.SIZE * MapRegion.SIZE) {
+            throw new IllegalArgumentException("The array has " + full.length + " pixels");
+        }
+        if (lod == 0) {
+            return full;
+        }
+        int cell = 1 << lod;
+        int half = cell / 2;
+        int[] pixels = new int[size * size];
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) {
+                pixels[x + z * size] = full[x * cell + half + (z * cell + half) * MapRegion.SIZE];
+            }
+        }
+        return pixels;
+    }
+
     private static boolean known(MapRegion region, int blockX, int blockZ) {
         return region.sampled(blockX >> 4, blockZ >> 4) != MapRegion.NEVER;
     }

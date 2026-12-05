@@ -164,6 +164,9 @@ public final class ExplorationRequests {
             lastDimension = dimension;
             lastSlices = slices;
             lastAll = all;
+            if (all) {
+                ClientExploration.get().allChunks(dimension);
+            }
             PacketDistributor.sendToServer(new ExplorationRequestPayload(dimension, withKnown(dimension, slices), all));
             ClientExploration.get().retain(requested);
         }

@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import javax.annotation.Nullable;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -32,8 +33,10 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
  *   <li>A texture is made again when its region, or the region to the north, changes (see the versions of
  *       {@link ClientExploration}). {@link #UPDATES_PER_FRAME} textures at most are made each frame: a view shows the
  *       old texture until its update.</li>
+ *   <li>When the client has no data for a region, the texture comes from the tile file on the disk (see
+ *       {@link DiskTiles}). The data of the region replaces it when it comes.</li>
  *   <li>A texture with no use for {@link #IDLE_MILLIS} milliseconds is freed. A texture of a region that the client
- *       no longer has is freed. When the textures use more than {@link #BUDGET} bytes, the textures with the oldest
+ *       no longer has is freed, but not a texture from the disk. When the textures use more than {@link #BUDGET} bytes, the textures with the oldest
  *       use are freed, but not a texture with a use in the last {@link #IN_USE_MILLIS} milliseconds (see
  *       {@link TileBudget}).</li>
  * </ul>
@@ -71,6 +74,8 @@ public final class MapTiles {
         final long bytes;
         long version = -1;
         long northVersion = -1;
+        /** True if the texture shows the tile file of the disk, not the data of the region. */
+        boolean fromDisk;
         long lastUse;
 
         Tile(ResourceLocation location, DynamicTexture texture, long bytes) {
@@ -111,11 +116,11 @@ public final class MapTiles {
     public Optional<ResourceLocation> tile(ExplorationKey dimension, RegionPos pos, int lod) {
         ClientExploration exploration = ClientExploration.get();
         Optional<MapRegion> region = exploration.region(dimension, pos);
-        if (region.isEmpty()) {
-            return Optional.empty();
-        }
         Key key = new Key(dimension, pos, lod);
         Tile tile = tiles.get(key);
+        if (region.isEmpty()) {
+            return fromDisk(key, tile);
+        }
         long version = exploration.version(dimension, pos);
         RegionPos northPos = new RegionPos(pos.x(), pos.z() - 1);
         long northVersion = exploration.version(dimension, northPos);
@@ -123,22 +128,46 @@ public final class MapTiles {
                 && updates < UPDATES_PER_FRAME) {
             updates++;
             if (tile == null) {
-                int size = TileImage.size(lod);
-                tile = new Tile(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "tile/" + nextId++),
-                        new DynamicTexture(size, size, true), (long) size * size * PIXEL_BYTES);
-                Minecraft.getInstance().getTextureManager().register(tile.location, tile.texture);
-                tiles.put(key, tile);
+                tile = create(key);
             }
             draw(tile, TileImage.render(region.get(), exploration.region(dimension, northPos).orElse(null), lod,
                     pixels), lod);
             tile.version = version;
             tile.northVersion = northVersion;
+            tile.fromDisk = false;
         }
         if (tile == null) {
             return Optional.empty();
         }
         tile.lastUse = Util.getMillis();
         return Optional.of(tile.location);
+    }
+
+    /** The texture of a region with no data: the tile file of the disk, when an IO thread read it. */
+    private Optional<ResourceLocation> fromDisk(Key key, @Nullable Tile tile) {
+        if (tile == null && updates < UPDATES_PER_FRAME) {
+            Optional<int[]> disk = DiskTiles.pixels(key.slice(), key.pos(), key.lod());
+            if (disk.isPresent()) {
+                updates++;
+                tile = create(key);
+                draw(tile, disk.get(), key.lod());
+                tile.fromDisk = true;
+            }
+        }
+        if (tile == null || !tile.fromDisk) {
+            return Optional.empty();
+        }
+        tile.lastUse = Util.getMillis();
+        return Optional.of(tile.location);
+    }
+
+    private Tile create(Key key) {
+        int size = TileImage.size(key.lod());
+        Tile tile = new Tile(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "tile/" + nextId++),
+                new DynamicTexture(size, size, true), (long) size * size * PIXEL_BYTES);
+        Minecraft.getInstance().getTextureManager().register(tile.location, tile.texture);
+        tiles.put(key, tile);
+        return tile;
     }
 
     private static void draw(Tile tile, int[] pixels, int lod) {
@@ -163,8 +192,8 @@ public final class MapTiles {
         ClientExploration exploration = ClientExploration.get();
         tiles.entrySet().removeIf(entry -> {
             Tile tile = entry.getValue();
-            boolean free = now - tile.lastUse >= IDLE_MILLIS
-                    || exploration.version(entry.getKey().slice(), entry.getKey().pos()) == 0;
+            boolean free = now - tile.lastUse >= IDLE_MILLIS || (!tile.fromDisk
+                    && exploration.version(entry.getKey().slice(), entry.getKey().pos()) == 0);
             if (free) {
                 release(tile);
             }

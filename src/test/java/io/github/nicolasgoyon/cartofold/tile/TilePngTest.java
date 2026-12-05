@@ -122,6 +122,17 @@ class TilePngTest {
         assertThrows(IllegalArgumentException.class, () -> new TilePng.Tile(0, new int[0], TileMeta.EMPTY));
     }
 
+    @Test
+    void theMetaReadsWithNoDecode() throws IOException {
+        byte[] bytes = TilePng.encode(new TilePng.Tile(8, noise(8, 4), new TileMeta(99, 3)));
+
+        assertEquals(new TileMeta(99, 3), TilePng.readMeta(bytes));
+        assertThrows(IOException.class, () -> TilePng.readMeta(new byte[] {1, 2}));
+        int meta = indexOf(bytes, "cfMd");
+        ByteBuffer.wrap(bytes, meta + 4, 4).putInt(TilePng.FORMAT + 1);
+        assertThrows(IOException.class, () -> TilePng.readMeta(bytes));
+    }
+
     /** The index of the type of a chunk. */
     private static int indexOf(byte[] bytes, String type) {
         for (int i = 0; i + 4 <= bytes.length; i++) {
