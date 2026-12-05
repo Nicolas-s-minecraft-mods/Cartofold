@@ -46,7 +46,7 @@ Press **M** to open the map of the world.
 | Open the settings | Button **Settings** |
 | Close the map | Escape, or **M** |
 
-The map follows you until you move it. It shows the coordinates under the mouse at the bottom left.
+The map follows you until you move it. It shows the coordinates under the mouse at the bottom left. A short help for the keys shows at the bottom right. On a narrow window, the help goes on more lines, above the coordinates.
 
 ### Share your map
 
