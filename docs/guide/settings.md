@@ -16,6 +16,8 @@ Change the keys in the controls of the game.
 
 Open the settings from the list of the mods, or with the button **Settings** of the map of the world. The file is `config/cartofold-client.toml`.
 
+When you open a section of the settings with the keyboard, the focus goes to the button **Done**. Thus no tooltip covers the rows. Push Tab to go to the rows.
+
 ### Minimap
 
 | Setting | Default | Description |
