@@ -10,7 +10,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +37,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  *   <li>A view that needs a region reads it first from the cache, on an IO thread. The request to the server waits for
  *       this read (see {@link ExplorationRequests}), and then tells the server the data that the client has: the
  *       server sends only the newer chunks.</li>
+ *   <li>A region stays in the list of files after a read (see {@link CacheFiles}): when the memory frees it, the
+ *       next view reads it from the disk again.</li>
  *   <li>The changed regions go to the disk every {@link #FLUSH_TICKS} ticks, when they go out of the memory, and when
  *       the player leaves the world.</li>
  *   <li>Before the identifier of the world, the client waits {@link #WAIT_TICKS} ticks at most. With no identifier,
@@ -55,8 +56,8 @@ public final class ClientMapCache {
     private static Path folder;
     private static boolean closed;
     private static int ticks;
-    /** The regions in the cache, for each slice: the files of the folder of the slice, read once. */
-    private static final Map<ExplorationKey, Set<RegionPos>> FILES = new HashMap<>();
+    /** The regions in the cache, for each slice. */
+    private static final CacheFiles FILES = new CacheFiles(ClientMapCache::list);
     /** The regions that an IO thread reads now. */
     private static final Set<String> LOADING = ConcurrentHashMap.newKeySet();
     /** The last write of each file: the writes of one file run in their order. */
@@ -87,7 +88,7 @@ public final class ClientMapCache {
     public static boolean ensure(ExplorationKey key, RegionPos pos) {
         Path base = folder;
         ClientExploration store = ClientExploration.get();
-        if (base == null || store.has(key, pos) || !files(key).contains(pos)) {
+        if (base == null || store.has(key, pos) || !FILES.contains(key, pos)) {
             return true;
         }
         String id = key + "/" + pos;
@@ -98,9 +99,12 @@ public final class ClientMapCache {
                     .thenApplyAsync(ignored -> read(file, pos), Util.ioPool())
                     .whenComplete((region, error) -> Minecraft.getInstance().execute(() -> {
                         LOADING.remove(id);
-                        // A region that the cache cannot read goes out of the list: the server sends it.
-                        files(key).remove(pos);
-                        if (region != null && region.isPresent() && base.equals(folder)) {
+                        if (!base.equals(folder)) {
+                            return;
+                        }
+                        boolean success = region != null && region.isPresent();
+                        FILES.read(key, pos, success);
+                        if (success) {
                             store.putCached(key, region.get());
                         }
                     }));
@@ -108,25 +112,22 @@ public final class ClientMapCache {
         return false;
     }
 
-    /** The regions of a slice in the cache. */
-    private static Set<RegionPos> files(ExplorationKey key) {
-        return FILES.computeIfAbsent(key, ignored -> {
-            Set<RegionPos> regions = new HashSet<>();
-            Path base = folder;
-            if (base == null) {
-                return regions;
-            }
-            Path slice = slice(base, key);
-            if (Files.isDirectory(slice)) {
-                try (Stream<Path> files = Files.list(slice)) {
-                    files.forEach(path -> RegionPos.fromFileName(path.getFileName().toString())
-                            .ifPresent(regions::add));
-                } catch (IOException e) {
-                    Cartofold.LOGGER.warn("The map cache {} cannot be listed", slice, e);
-                }
-            }
+    /** The regions of a slice in the folder of the cache. */
+    private static Set<RegionPos> list(ExplorationKey key) {
+        Set<RegionPos> regions = new HashSet<>();
+        Path base = folder;
+        if (base == null) {
             return regions;
-        });
+        }
+        Path slice = slice(base, key);
+        if (Files.isDirectory(slice)) {
+            try (Stream<Path> files = Files.list(slice)) {
+                files.forEach(path -> RegionPos.fromFileName(path.getFileName().toString()).ifPresent(regions::add));
+            } catch (IOException e) {
+                Cartofold.LOGGER.warn("The map cache {} cannot be listed", slice, e);
+            }
+        }
+        return regions;
     }
 
     private static Optional<MapRegion> read(Path file, RegionPos pos) {
@@ -160,7 +161,7 @@ public final class ClientMapCache {
             return;
         }
         Path file = file(base, key, region.pos());
-        files(key).add(region.pos());
+        FILES.written(key, region.pos());
         WRITES.compute(file, (path, previous) -> (previous == null ? CompletableFuture.<Void>completedFuture(null)
                 : previous).thenRunAsync(() -> {
                     try {
