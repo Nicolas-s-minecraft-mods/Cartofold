@@ -5,6 +5,7 @@ import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
 import io.github.nicolasgoyon.cartofold.tile.TileImage;
+import io.github.nicolasgoyon.cartofold.tile.TileLimit;
 import io.github.nicolasgoyon.cartofold.tile.TileMeta;
 import io.github.nicolasgoyon.cartofold.tile.TilePng;
 import io.github.nicolasgoyon.cartofold.tile.TilePos;
@@ -45,6 +46,9 @@ import net.minecraft.client.Minecraft;
  *       again when the file is missing or older than the region. It then makes the tiles of the higher levels again,
  *       from the level 1 to the highest level (see {@link TilePyramid}).</li>
  *   <li>When the folder of the tiles is new, an IO thread makes the tiles of all the regions of the cache.</li>
+ *   <li>The setting {@code maps.tileCache} turns the tiles on or off at the entry in a world. The setting
+ *       {@code maps.tileCacheSize} gives the size limit of the tiles of all the worlds (see {@link TileLimit}). The
+ *       check of the limit runs at the entry and every {@link #TRIM_MILLIS} milliseconds at most.</li>
  *   <li>The reads and the writes run on the IO threads, never on the render thread.</li>
  * </ul>
  *
@@ -67,6 +71,11 @@ public final class DiskTiles {
     /** The number of the last write of each tile: a view reads a tile again when this number changes. */
     private static final Map<Tile, Long> WRITTEN = new ConcurrentHashMap<>();
     private static final AtomicLong WRITES = new AtomicLong();
+    /** The time between two checks of the size limit, in milliseconds. */
+    public static final long TRIM_MILLIS = 60_000L;
+    private static final AtomicLong LAST_TRIM = new AtomicLong();
+    /** The size limit of the tiles of all the worlds, in bytes (see {@link TileLimit}). */
+    private static volatile long limit;
 
     /** A tile of a slice. */
     private record Tile(ExplorationKey slice, TilePos pos) {
@@ -87,6 +96,11 @@ public final class DiskTiles {
      */
     static void open(UUID world, Path cache) {
         clear();
+        store = null;
+        if (!CartofoldClientConfig.TILE_CACHE.get()) {
+            return;
+        }
+        limit = CartofoldClientConfig.TILE_CACHE_SIZE.get() * 1024L * 1024L;
         Path root = Minecraft.getInstance().gameDirectory.toPath().resolve(Cartofold.MOD_ID).resolve("tiles")
                 .resolve(world.toString());
         TileStore next = new TileStore(root);
@@ -98,6 +112,7 @@ public final class DiskTiles {
                     Cartofold.LOGGER.info("The client makes the map tiles {} from the cache {}", root, cache);
                     var unused = CompletableFuture.runAsync(() -> convert(next, cache), Util.ioPool());
                 }
+                trim(next);
             } catch (IOException e) {
                 Cartofold.LOGGER.warn("The map tiles {} cannot be opened", root, e);
             }
@@ -173,8 +188,11 @@ public final class DiskTiles {
 
     private static Optional<int[]> read(TileStore current, Key key) {
         try {
-            return current.read(key.tile().slice(), key.tile().pos())
-                    .map(tile -> key.lod() == 0 ? tile.pixels() : TileImage.sample(tile.pixels(), key.lod()));
+            Optional<TilePng.Tile> tile = current.read(key.tile().slice(), key.tile().pos());
+            if (tile.isPresent()) {
+                TileLimit.touch(current.file(key.tile().slice(), key.tile().pos()), System.currentTimeMillis());
+            }
+            return tile.map(read -> key.lod() == 0 ? read.pixels() : TileImage.sample(read.pixels(), key.lod()));
         } catch (IOException e) {
             Cartofold.LOGGER.warn("The map tile {} cannot be read", key.tile(), e);
             return Optional.empty();
@@ -259,6 +277,9 @@ public final class DiskTiles {
             var unused = CompletableFuture.runAsync(() -> {
                 try {
                     buildDirty(current);
+                    if (System.currentTimeMillis() - LAST_TRIM.get() >= TRIM_MILLIS) {
+                        trim(current);
+                    }
                 } finally {
                     BUILDING.set(false);
                 }
@@ -297,6 +318,21 @@ public final class DiskTiles {
                     Cartofold.LOGGER.warn("The map tile {} cannot be made", tile, e);
                 }
             }
+        }
+    }
+
+    /** Removes the tiles with the oldest use over the size limit, in the folder of all the worlds. Runs on an IO thread. */
+    private static void trim(TileStore current) {
+        LAST_TRIM.set(System.currentTimeMillis());
+        Path all = current.root().getParent();
+        try {
+            int removed = TileLimit.trim(all, limit);
+            if (removed > 0) {
+                Cartofold.LOGGER.info("The client removed {} map tiles over the size limit of {} MiB", removed,
+                        limit / 1024 / 1024);
+            }
+        } catch (IOException e) {
+            Cartofold.LOGGER.warn("The map tiles {} cannot be checked", all, e);
         }
     }
 
