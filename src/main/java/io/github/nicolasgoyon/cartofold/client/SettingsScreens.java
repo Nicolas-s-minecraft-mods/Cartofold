@@ -1,6 +1,7 @@
 package io.github.nicolasgoyon.cartofold.client;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import javax.annotation.Nullable;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -9,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import javax.annotation.Nullable;
 
 /**
  * The settings screens of Cartofold: the settings screen of NeoForge, with one change. When a section opens with the
@@ -32,6 +32,8 @@ public final class SettingsScreens {
             super(parent, type, modConfig, title);
         }
 
+        // The constructor of NeoForge takes the map of the specifications, as in its own sections.
+        @SuppressWarnings("deprecation")
         Section(Context parentContext, Screen parent, UnmodifiableConfig specs, String key,
                 UnmodifiableConfig values, Component title) {
             super(parentContext, parent, specs.valueMap(), key, values.entrySet(), title);
