@@ -78,17 +78,19 @@ Open the settings from the list of the mods, or with the button **Settings** of 
 
 ### Entities
 
-The section `entities` selects the loaded entities on the minimap, and its section `worldMap` selects them on the map of the world, with the same names. Each entity shows as a dot. The client knows only the entities near you, so the dots show only near you.
+The section `entities` selects the loaded entities on the minimap, and its section `worldMap` selects them on the map of the world, with the same names. Each entity shows as a head or as a dot (see [Entities](maps.md#entities)). The client knows only the entities near you, so the entities show only near you.
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `players` | true | Show the other players, as white dots. The map of the world shows their names. A player that sneaks hides its name. |
-| `hostile` | true | Show the hostile mobs, as red dots. |
-| `passive` | true | Show the animals and the other passive mobs, as green dots. |
-| `villagers` | true | Show the villagers and the wandering traders, as blue dots. |
-| `objects` | false | Show the items on the ground, the boats and the minecarts, as yellow dots. |
+| `players` | true | Show the other players, in white. The map of the world shows their names. A player that sneaks hides its name. |
+| `hostile` | true | Show the hostile mobs, in red. |
+| `passive` | true | Show the animals and the other passive mobs, in green. |
+| `villagers` | true | Show the villagers and the wandering traders, in blue. |
+| `objects` | false | Show the items on the ground, the boats and the minecarts, in yellow. |
 | `height` | 24 | Show only the entities at most this number of blocks above or below you, from 0 to 512. 0 shows the entities at all heights. The two views use it. |
 | `hiddenKinds` | empty | The identifiers of the kinds of entities of the other mods that the maps do not show, for example `mymod:caravans`. The two views use it. |
+| `heads` | true | Show the head of each mob and player, in place of a dot. A mob with no head in its model shows as a dot. The two views use it. |
+| `itemIcons` | true | Show the icon of each item on the ground, in place of a dot. The setting `objects` selects if the items show. The two views use it. |
 
 Other mods can give their entities a kind with its own color (for example the caravans of a mod). Such an entity keeps the setting of its kind of Cartofold: a caravan that is a passive mob shows only when `passive` is true.
 
@@ -104,5 +106,7 @@ The file of the server is `serverconfig/cartofold-server.toml`, in the folder of
 | `entities.villagers` | true | Let the maps of the players show the villagers and the wandering traders. |
 | `entities.objects` | true | Let the maps of the players show the items and the vehicles. |
 | `entities.sameTeamOnly` | false | The maps of a player show only the other players of its team (`/team`). A player with no team sees no other player. |
+| `exploration.spyglassRange` | 2.0 | A player that looks through a spyglass discovers a cone in the direction of the view. The length of the cone is the normal radius times this factor, from 1 to 4. Only the chunks that the server has in memory and the chunks with map data count. |
+| `exploration.spyglassAngle` | 30.0 | The full angle of the cone of the spyglass, in degrees, from 5 to 90. |
 
 A setting at false hides this kind of entity on the maps of all the players, for a fair game. A changed client can still see the entities near its player.

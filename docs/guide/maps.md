@@ -2,6 +2,15 @@
 
 The maps show only the places that you explored. The server records the chunks near you as you move.
 
+Look through a spyglass to discover the land farther in the direction of your view. The map gets a cone of chunks in front of you, up to 2 times the normal distance. The server sets the length and the angle of the cone (see the [settings of the server](settings.md#settings-of-the-server)).
+
+The spyglass discovers only the land that the server can read with no new chunk:
+
+- The chunks that the server has in memory: the chunks in the view distance of each player, and the forced chunks.
+- The chunks that a map of Cartofold already has: for example the places that another player explored.
+
+In new land, far from the other players, the cone thus stops near the view distance of the server. The spyglass has no effect in a cave.
+
 Your game keeps a copy of the map of each world in the folder `cartofold/cache` of the game. When you join the world again, the map comes from this copy at once. The server then sends only the places that changed.
 
 ## Minimap
@@ -16,7 +25,9 @@ The [settings](settings.md) select the shape, the corner of the screen and the s
 
 ## Entities
 
-The minimap and the map of the world show the loaded entities near you as dots: the players in white, the hostile mobs in red, the animals and the passive mobs in green, and the items and the vehicles in yellow. The [settings](settings.md#entities) select the kinds. A server can stop each kind (see the [settings of the server](settings.md#settings-of-the-server)).
+The minimap and the map of the world show the loaded entities near you. Each kind has a color: the players in white, the hostile mobs in red, the animals and the passive mobs in green, the villagers in blue, and the items and the vehicles in yellow. The [settings](settings.md#entities) select the kinds. A server can stop each kind (see the [settings of the server](settings.md#settings-of-the-server)).
+
+A mob or a player shows its head, in a frame with the color of its kind. The head comes from the model and the texture of the entity, so the mobs of the other mods also show their heads. A mob with no head in its model shows as a dot with the color of its kind. An item on the ground shows the icon of its item, in a yellow frame. The other entities show as dots. Each view draws at most 64 icons (heads and items): the icons of the nearest entities. The farther entities show as dots. The settings `heads` and `itemIcons` show dots in place of the icons.
 
 ## Map of the world
 
