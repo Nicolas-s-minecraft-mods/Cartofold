@@ -9,6 +9,7 @@ import io.github.nicolasgoyon.cartofold.client.MapView;
 import io.github.nicolasgoyon.cartofold.client.WaypointMarkers;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapSlice;
+import io.github.nicolasgoyon.cartofold.network.ExplorationRequestPayload;
 import io.github.nicolasgoyon.cartofold.network.MarkerClickPayload;
 import io.github.nicolasgoyon.cartofold.view.MapProjection;
 import io.github.nicolasgoyon.cartofold.view.MinimapLayout;
@@ -337,7 +338,8 @@ public class MapFrame extends AbstractWidget {
         }
         MapProjection projection = projection();
         ExplorationKey key = new ExplorationKey(shown, slice);
-        ExplorationRequests.view(this, key, projection.regions(), allChunks);
+        ExplorationRequests.view(this, key, projection.regionsNearCenter(ExplorationRequestPayload.MAX_REGIONS),
+                allChunks);
         graphics.fill(getX() - 1, getY() - 1, getX() + width + 1, getY() + height + 1, BORDER);
         graphics.fill(getX(), getY(), getX() + width, getY() + height, backgroundColor);
         if (background != null) {

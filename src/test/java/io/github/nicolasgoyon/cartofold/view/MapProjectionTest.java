@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
+import io.github.nicolasgoyon.cartofold.tile.TilePos;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -80,5 +81,26 @@ class MapProjectionTest {
     void projectionRefusesAnEmptyRectangle() {
         assertThrows(IllegalArgumentException.class, () -> MapProjection.north(0, 0, 0, 10, 0, 0, 1));
         assertThrows(IllegalArgumentException.class, () -> MapProjection.north(0, 0, 10, 10, 0, 0, 0));
+    }
+
+    @Test
+    void levelOfThePyramidFollowsTheBlocksOfAPixel() {
+        assertEquals(0, MapProjection.north(0, 0, 100, 100, 0, 0, 1).level(2));
+        assertEquals(2, MapProjection.north(0, 0, 100, 100, 0, 0, 1.0 / 8).level(2));
+        assertEquals(5, MapProjection.north(0, 0, 100, 100, 0, 0, 1.0 / 64).level(2));
+        assertEquals(TilePos.LEVELS - 1, MapProjection.north(0, 0, 100, 100, 0, 0, 1.0 / 1024).level(1));
+    }
+
+    @Test
+    void regionsNearCenterHaveALimit() {
+        MapProjection far = MapProjection.north(0, 0, 960, 540, 700, -300, 1.0 / 64);
+
+        List<RegionPos> regions = far.regionsNearCenter(128);
+
+        assertTrue(far.regions().size() > 4000);
+        assertEquals(121, regions.size());
+        assertTrue(regions.contains(RegionPos.ofBlock(700, -300)));
+        MapProjection near = MapProjection.north(0, 0, 400, 300, 0, 0, 1);
+        assertEquals(near.regions(), near.regionsNearCenter(128));
     }
 }

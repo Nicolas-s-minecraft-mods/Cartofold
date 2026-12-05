@@ -5,10 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
+import io.github.nicolasgoyon.cartofold.data.MapSlice;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +58,19 @@ class CacheFilesTest {
         files.clear();
         assertFalse(files.contains(SURFACE, POS));
         assertEquals(2, listed.size());
+    }
+
+    @Test
+    void parseGivesTheSliceAndTheRegionOfAFile() {
+        assertEquals(Optional.of(Map.entry(SURFACE, new RegionPos(-1, 2))),
+                CacheFiles.parse(Path.of("minecraft", "overworld", "surface", "r.-1.2.dat")));
+        ExplorationKey caves = new ExplorationKey(ResourceKey.create(Registries.DIMENSION,
+                ResourceLocation.fromNamespaceAndPath("mod", "deep/realm")), new MapSlice(-3));
+        assertEquals(Optional.of(Map.entry(caves, new RegionPos(0, 0))),
+                CacheFiles.parse(Path.of("mod", "deep", "realm", "caves", "-3", "r.0.0.dat")));
+        assertTrue(CacheFiles.parse(Path.of("minecraft", "overworld", "surface", "r.0.0.dat.tmp")).isEmpty());
+        assertTrue(CacheFiles.parse(Path.of("minecraft", "surface", "r.0.0.dat")).isEmpty());
+        assertTrue(CacheFiles.parse(Path.of("minecraft", "overworld", "caves", "x", "r.0.0.dat")).isEmpty());
+        assertTrue(CacheFiles.parse(Path.of("Bad Name", "overworld", "surface", "r.0.0.dat")).isEmpty());
     }
 }

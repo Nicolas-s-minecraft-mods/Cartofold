@@ -74,7 +74,7 @@ public final class ClientMapCache {
         folder = root.resolve(world.toString());
         closed = false;
         FILES.clear();
-        DiskTiles.open(world);
+        DiskTiles.open(world, folder);
         ClientExploration.get().onEvictions(ClientMapCache::write);
     }
 
@@ -112,8 +112,7 @@ public final class ClientMapCache {
                             if (region.get().staleTile()) {
                                 // A copy: the store changes the region on this thread, and the tile uses it on an
                                 // IO thread.
-                                DiskTiles.save(key, region.get().region().copy(), northOf(key, pos),
-                                        CompletableFuture.completedFuture(null));
+                                DiskTiles.save(key, region.get().region().copy(), northOf(key, pos));
                             }
                             store.putCached(key, region.get().region());
                         }
@@ -182,7 +181,7 @@ public final class ClientMapCache {
         }
         Path file = file(base, key, region.pos());
         FILES.written(key, region.pos());
-        DiskTiles.save(key, region, northOf(key, region.pos()), CompletableFuture.completedFuture(null));
+        DiskTiles.save(key, region, northOf(key, region.pos()));
         WRITES.compute(file, (path, previous) -> (previous == null ? CompletableFuture.<Void>completedFuture(null)
                 : previous).thenRunAsync(() -> {
                     try {

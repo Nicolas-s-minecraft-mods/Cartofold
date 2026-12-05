@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.cartofold.view;
 
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
 import io.github.nicolasgoyon.cartofold.tile.TileImage;
+import io.github.nicolasgoyon.cartofold.tile.TilePos;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -108,6 +109,42 @@ public record MapProjection(
             }
         }
         return regions;
+    }
+
+    /**
+     * The regions in the rectangle that are nearest to the center, {@code max} regions at most. A far view asks the
+     * server only for these regions.
+     *
+     * @param max the largest number of regions
+     * @return the regions, row by row
+     */
+    public List<RegionPos> regionsNearCenter(int max) {
+        double[] bounds = blockBounds();
+        RegionPos min = RegionPos.ofBlock((int) Math.floor(bounds[0]), (int) Math.floor(bounds[1]));
+        RegionPos maxPos = RegionPos.ofBlock((int) Math.floor(bounds[2]), (int) Math.floor(bounds[3]));
+        RegionPos center = RegionPos.ofBlock((int) Math.floor(centerX), (int) Math.floor(centerZ));
+        int radius = Math.max(0, ((int) Math.floor(Math.sqrt(max)) - 1) / 2);
+        List<RegionPos> regions = new ArrayList<>();
+        for (int z = Math.max(min.z(), center.z() - radius); z <= Math.min(maxPos.z(), center.z() + radius); z++) {
+            for (int x = Math.max(min.x(), center.x() - radius); x <= Math.min(maxPos.x(), center.x() + radius);
+                    x++) {
+                regions.add(new RegionPos(x, z));
+            }
+        }
+        return regions;
+    }
+
+    /**
+     * The level of the tile pyramid for this view (see {@link TilePos}): the most detail that the pixels of the window
+     * can show.
+     *
+     * @param guiScale the number of pixels of the window for one unit of the screen
+     * @return the level, from 0 to {@link TilePos#LEVELS} - 1
+     */
+    public int level(double guiScale) {
+        double blocksPerPixel = 1 / (scale * guiScale);
+        int level = blocksPerPixel <= 1 ? 0 : (int) Math.floor(Math.log(blocksPerPixel) / Math.log(2));
+        return Math.min(level, TilePos.LEVELS - 1);
     }
 
     /**

@@ -287,6 +287,8 @@ The conversion between the blocks and the points of the screen, in `io.github.ni
 | `toBlock(double screenX, double screenY)` | Gives `{x, z}` in the world. |
 | `contains(double screenX, double screenY)` | Tells if a point is in the rectangle of the view. |
 | `blockBounds()` | Gives `{minX, minZ, maxX, maxZ}`: the box of blocks of the view. |
+| `regionsNearCenter(int max)` | Gives the regions of the view nearest to the center, `max` regions at most. |
+| `level(double guiScale)` | Gives the level of the tile pyramid for the pixels of the window: 0 to 6. |
 | `scale()`, `rotation()`, `centerX()`, `centerZ()` | The fields of the view. |
 
 ### `MapSlice`

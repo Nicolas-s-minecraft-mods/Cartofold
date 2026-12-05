@@ -12,7 +12,9 @@ import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
+import io.github.nicolasgoyon.cartofold.network.ExplorationRequestPayload;
 import io.github.nicolasgoyon.cartofold.tile.TileImage;
+import io.github.nicolasgoyon.cartofold.tile.TilePos;
 import io.github.nicolasgoyon.cartofold.view.MapProjection;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -33,6 +35,12 @@ import org.joml.Matrix4f;
 public final class MapView {
     private MapView() {
     }
+
+    /**
+     * From this level of the tile pyramid (8 blocks for each pixel), the view draws the tiles of the pyramid from the
+     * disk, and not the textures of the regions: a far view then draws few textures.
+     */
+    public static final int PYRAMID_LEVEL = TileImage.LODS - 1;
 
     /**
      * Draws the tiles of a dimension in the rectangle of a projection, then the visible layers.
@@ -76,8 +84,8 @@ public final class MapView {
     public static void render(GuiGraphics graphics, ExplorationKey slice, MapProjection projection,
             MapViewKind kind, Predicate<ResourceLocation> layers, @Nullable MapLabels labels) {
         ResourceKey<Level> dimension = slice.dimension();
-        int lod = Math.min(projection.lod(Minecraft.getInstance().getWindow().getGuiScale())
-                + CartofoldClientConfig.RESOLUTION.get().lodOffset(), TileImage.LODS - 1);
+        int base = projection.level(Minecraft.getInstance().getWindow().getGuiScale());
+        int offset = CartofoldClientConfig.RESOLUTION.get().lodOffset();
         graphics.enableScissor((int) Math.floor(projection.x()), (int) Math.floor(projection.y()),
                 (int) Math.ceil(projection.x() + projection.width()),
                 (int) Math.ceil(projection.y() + projection.height()));
@@ -89,26 +97,28 @@ public final class MapView {
         pose.scale((float) projection.scale(), (float) projection.scale(), 1);
         Matrix4f matrix = pose.last().pose();
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        for (RegionPos pos : projection.regions()) {
-            Optional<ResourceLocation> tile = MapTiles.get().tile(slice, pos, lod);
-            if (tile.isEmpty()) {
-                continue;
+        if (base >= PYRAMID_LEVEL) {
+            int level = Math.min(base + offset, TilePos.LEVELS - 1);
+            double[] bounds = projection.blockBounds();
+            for (TilePos pos : TilePos.covering(level, (int) Math.floor(bounds[0]), (int) Math.floor(bounds[1]),
+                    (int) Math.floor(bounds[2]), (int) Math.floor(bounds[3]))) {
+                Optional<ResourceLocation> tile = MapTiles.get().pyramid(slice, pos);
+                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
+                        pos.span()));
             }
-            // Each corner comes from its block in doubles, then goes to floats: two tiles next to each other get the
-            // same floats on their common side, so no line of pixels stays between them. The offsets are small: the
-            // floats keep the precision far from the origin of the world.
-            float minX = (float) (pos.minBlockX() - projection.centerX());
-            float maxX = (float) (pos.minBlockX() + MapRegion.SIZE - projection.centerX());
-            float minZ = (float) (pos.minBlockZ() - projection.centerZ());
-            float maxZ = (float) (pos.minBlockZ() + MapRegion.SIZE - projection.centerZ());
-            RenderSystem.setShaderTexture(0, tile.get());
-            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
-                    DefaultVertexFormat.POSITION_TEX);
-            buffer.addVertex(matrix, minX, minZ, 0).setUv(0, 0);
-            buffer.addVertex(matrix, minX, maxZ, 0).setUv(0, 1);
-            buffer.addVertex(matrix, maxX, maxZ, 0).setUv(1, 1);
-            buffer.addVertex(matrix, maxX, minZ, 0).setUv(1, 0);
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
+            // The regions that the client has now go above: the tiles of the disk can be older.
+            for (RegionPos pos : projection.regionsNearCenter(ExplorationRequestPayload.MAX_REGIONS)) {
+                Optional<ResourceLocation> tile = MapTiles.get().live(slice, pos, TileImage.LODS - 1);
+                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
+                        MapRegion.SIZE));
+            }
+        } else {
+            int lod = Math.min(base + offset, TileImage.LODS - 1);
+            for (RegionPos pos : projection.regions()) {
+                Optional<ResourceLocation> tile = MapTiles.get().tile(slice, pos, lod);
+                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
+                        MapRegion.SIZE));
+            }
         }
         pose.popPose();
         graphics.flush();
@@ -116,5 +126,24 @@ public final class MapView {
         graphics.flush();
         RenderSystem.disableBlend();
         graphics.disableScissor();
+    }
+
+    /** Draws a texture on a square of blocks. */
+    private static void quad(Matrix4f matrix, MapProjection projection, ResourceLocation texture, int blockX,
+            int blockZ, int span) {
+        // Each corner comes from its block in doubles, then goes to floats: two tiles next to each other get the same
+        // floats on their common side, so no line of pixels stays between them. The offsets are small: the floats keep
+        // the precision far from the origin of the world.
+        float minX = (float) (blockX - projection.centerX());
+        float maxX = (float) ((double) blockX + span - projection.centerX());
+        float minZ = (float) (blockZ - projection.centerZ());
+        float maxZ = (float) ((double) blockZ + span - projection.centerZ());
+        RenderSystem.setShaderTexture(0, texture);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex(matrix, minX, minZ, 0).setUv(0, 0);
+        buffer.addVertex(matrix, minX, maxZ, 0).setUv(0, 1);
+        buffer.addVertex(matrix, maxX, maxZ, 0).setUv(1, 1);
+        buffer.addVertex(matrix, maxX, minZ, 0).setUv(1, 0);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 }
