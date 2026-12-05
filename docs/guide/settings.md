@@ -53,6 +53,8 @@ Open the settings from the list of the mods, or with the button **Settings** of 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `resolution` | `FULL` | The resolution of the land on the minimap, on the map of the world and in the map frames: `FULL`, `HALF` or `QUARTER`. A lower resolution uses less memory. |
+| `tileCache` | `true` | Keep the images of the map on the disk, in `cartofold/tiles`. The map then shows at once when you enter a world, and the far zoom shows the explored areas. A change applies at the next entry in a world. |
+| `tileCacheSize` | `512` | The largest size of the images of the map on the disk, for all the worlds, in MiB (16 to 65536). Over this size, the images with the oldest use go out. |
 
 ### Layers
 
