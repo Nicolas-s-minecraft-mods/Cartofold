@@ -7,6 +7,7 @@ import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import io.github.nicolasgoyon.cartofold.data.MapSlice;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
 import io.github.nicolasgoyon.cartofold.network.MarkerClickPayload;
+import io.github.nicolasgoyon.cartofold.view.FooterLayout;
 import io.github.nicolasgoyon.cartofold.view.MapProjection;
 import io.github.nicolasgoyon.cartofold.view.MinimapLayout;
 import io.github.nicolasgoyon.cartofold.view.WorldMapState;
@@ -45,6 +46,8 @@ public final class WorldMapScreen extends Screen {
     private static final int SETTINGS_WIDTH = 80;
     private static final int SLICE_WIDTH = 130;
     private static final int SHARE_WIDTH = 60;
+    /** The coordinate with the widest text: the limit of the world. */
+    private static final int WIDEST_COORDINATE = -30_000_000;
     /** The state of the last map: the next map opens at the same scale. */
     @Nullable
     private static WorldMapState last;
@@ -166,17 +169,24 @@ public final class WorldMapScreen extends Screen {
                     (float) MinimapLayout.arrowRotation(false, player.getViewYRot(partialTick)));
         }
 
+        // The layout keeps space for the widest coordinates, so the help does not move with the mouse.
+        FooterLayout.Result footer = FooterLayout.layout(width, height,
+                font.width(Component.translatable("cartofold.worldmap.coordinates", WIDEST_COORDINATE,
+                        WIDEST_COORDINATE)),
+                Component.translatable("cartofold.worldmap.hint").getString(), font.lineHeight, font::width);
         double[] block = projection.toBlock(mouseX, mouseY);
         graphics.drawString(font, Component.translatable("cartofold.worldmap.coordinates",
-                (int) Math.floor(block[0]), (int) Math.floor(block[1])), 6, height - font.lineHeight - 4, TEXT);
+                (int) Math.floor(block[0]), (int) Math.floor(block[1])), footer.coordinatesX(),
+                footer.coordinatesY(), TEXT);
         // On a narrow screen, the buttons take the top: the title shows only between them.
         int free = width - SETTINGS_WIDTH * 2 - 10 - (6 + SLICE_WIDTH + 4 + SHARE_WIDTH) - 8;
         if (font.width(title) <= free) {
             graphics.drawCenteredString(font, title, (6 + SLICE_WIDTH + 4 + SHARE_WIDTH + width - SETTINGS_WIDTH * 2
                     - 10) / 2, 6, TEXT);
         }
-        Component hint = Component.translatable("cartofold.worldmap.hint");
-        graphics.drawString(font, hint, width - font.width(hint) - 6, height - font.lineHeight - 4, HINT);
+        for (FooterLayout.Line line : footer.hint()) {
+            graphics.drawString(font, line.text(), line.x(), line.y(), HINT);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         if (getChildAt(mouseX, mouseY).isEmpty()) {
             graphics.renderComponentTooltip(font, LayerRenderer.tooltipAt(dimension, projection,
