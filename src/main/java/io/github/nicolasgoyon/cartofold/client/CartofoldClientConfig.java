@@ -257,7 +257,7 @@ public final class CartofoldClientConfig {
         }
         WORLD_MAP_HEAD_SIZE = builder.comment("The size of a head and of an item icon on the map of the world, in pixels of"
                 + " the window. The GUI scale does not change it.").translation("cartofold.configuration.entities.head_size")
-                .defineInRange("headSize", MarkerIcons.DEFAULT_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
+                .defineInRange("headSize", MarkerIcons.DEFAULT_WORLD_MAP_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
                         MarkerIcons.MAX_HEAD_PIXELS);
         builder.pop();
         builder.pop();
