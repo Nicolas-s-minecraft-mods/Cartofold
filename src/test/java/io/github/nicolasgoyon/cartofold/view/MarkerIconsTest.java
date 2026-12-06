@@ -121,6 +121,21 @@ class MarkerIconsTest {
     }
 
     @Test
+    void outlineColorReplacesTheColorOfTheVertex() {
+        assertEquals(0xFF000000, MarkerIcons.outlineColor(0xFF000000, 255));
+        assertEquals(0xFFFFFF55, MarkerIcons.outlineColor(0xFFFFFF55, 255));
+    }
+
+    @Test
+    void outlineColorKeepsTheTransparencyOfTheVertex() {
+        // A transparent pixel of the texture stays transparent: the outline follows the shape of the icon.
+        assertEquals(0x00000000, MarkerIcons.outlineColor(0xFF000000, 0));
+        assertEquals(0x80000000, MarkerIcons.outlineColor(0xFF000000, 128));
+        assertEquals(0x40FF0000, MarkerIcons.outlineColor(0x80FF0000, 128));
+        assertEquals(0xFF000000, MarkerIcons.outlineColor(0xFF000000, 300));
+    }
+
+    @Test
     void outlineHasEightOffsetsOfOnePixel() {
         float[][] offsets = MarkerIcons.outlineOffsets(4);
 
