@@ -15,8 +15,14 @@ import java.util.Optional;
 public final class MarkerIcons {
     /** The maximum number of icons that a view draws in one frame. */
     public static final int MAX_ICONS = 64;
-    /** The half side of an icon, in units of the screen, before the scale of the markers. */
+    /** The half side of the icon of an item, in units of the screen, before the scale of the markers. */
     public static final float HALF = 4f;
+    /** The default side of a head, in pixels of the window. */
+    public static final int DEFAULT_HEAD_PIXELS = 8;
+    /** The smallest side of a head in the settings, in pixels of the window. */
+    public static final int MIN_HEAD_PIXELS = 4;
+    /** The largest side of a head in the settings, in pixels of the window. */
+    public static final int MAX_HEAD_PIXELS = 64;
     /** The name of the part of a model that is the head. */
     private static final String HEAD = "head";
 
@@ -74,6 +80,41 @@ public final class MarkerIcons {
             selected[order[i]] = true;
         }
         return selected;
+    }
+
+    /**
+     * The side of a head in units of the screen. The setting gives the side in pixels of the window, so the GUI scale
+     * does not change the size of a head on the window.
+     *
+     * @param pixels   the side of the head in pixels of the window
+     * @param guiScale the number of pixels of the window for one unit of the screen
+     * @return the side in units of the screen
+     */
+    public static float headSide(int pixels, double guiScale) {
+        int side = Math.clamp(pixels, MIN_HEAD_PIXELS, MAX_HEAD_PIXELS);
+        return guiScale > 0 ? (float) (side / guiScale) : side;
+    }
+
+    /**
+     * The offsets of the copies of the outline of a head. The outline is the head in one color, drawn at each offset,
+     * under the head. The 8 offsets go 1 pixel of the window to each side and to each corner. Thus the outline follows
+     * the shape of the head (ears, horns, hats) and is 1 pixel wide.
+     *
+     * @param guiScale the number of pixels of the window for one unit of the screen
+     * @return 8 pairs {x, y} in units of the screen
+     */
+    public static float[][] outlineOffsets(double guiScale) {
+        float pixel = guiScale > 0 ? (float) (1 / guiScale) : 1;
+        float[][] offsets = new float[8][];
+        int i = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    offsets[i++] = new float[] {dx * pixel, dy * pixel};
+                }
+            }
+        }
+        return offsets;
     }
 
     /**

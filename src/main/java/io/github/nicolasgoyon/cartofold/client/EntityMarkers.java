@@ -30,8 +30,10 @@ import org.joml.Matrix4f;
 /**
  * Draws the loaded entities on the minimap and on the map of the world: a dot with the color of the kind of the entity
  * (see {@link EntityKind}), or with the color of a kind of another mod (see {@link EntityMarkerKinds}). With the setting
- * {@code entities.heads}, a mob or a player shows its head in a frame of this color (see {@link MobHeads}). A mob with
- * no head in its model shows as a dot. With the setting {@code entities.itemIcons}, an item on the ground shows the
+ * {@code entities.heads}, a mob or a player shows its head with a thin outline and no frame (see {@link MobHeads}). The
+ * settings {@code entities.headSize} and {@code entities.worldMap.headSize} give the size of a head in pixels of the
+ * window. The outline is black, or has the color of the kind with the setting {@code entities.headKindOutline}. A mob
+ * with no head in its model shows as a dot. With the setting {@code entities.itemIcons}, an item on the ground shows the
  * icon of its item (see {@link ItemIcons}). At most {@link MarkerIcons#MAX_ICONS} entities show as icons: the nearest.
  * The settings of the client select the kinds for each view, and the server can stop each kind and show only the players of the same
  * team (see {@link ClientRules}). The client knows only the entities near the player, so the dots show only near the
@@ -43,7 +45,7 @@ public final class EntityMarkers {
     /** A dot of a player is larger by this factor. */
     private static final float PLAYER = 1.4f;
     private static final int OUTLINE = 0xFF000000;
-    /** The width of the frame in the color of the kind around an icon, in units of the screen. */
+    /** The width of the frame in the color of the kind around the icon of an item, in units of the screen. */
     private static final float FRAME = 1;
     /** The color in the frame of the icon of an item. */
     private static final int ITEM_BACKGROUND = 0xFF303030;
@@ -87,6 +89,9 @@ public final class EntityMarkers {
         float scale = CartofoldClientConfig.MARKER_SCALE.get().floatValue();
         float half = HALF * scale;
         float iconHalf = MarkerIcons.HALF * scale;
+        double guiScale = minecraft.getWindow().getGuiScale();
+        float headSide = MarkerIcons.headSide(view == MapViewKind.WORLD_MAP
+                ? CartofoldClientConfig.WORLD_MAP_HEAD_SIZE.get() : CartofoldClientConfig.HEAD_SIZE.get(), guiScale);
         boolean heads = CartofoldClientConfig.ENTITY_HEADS.get();
         boolean items = CartofoldClientConfig.ITEM_ICONS.get();
         int height = CartofoldClientConfig.ENTITIES_HEIGHT.get();
@@ -127,10 +132,17 @@ public final class EntityMarkers {
             float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
             float x = entry.x();
             float y = entry.y();
-            float size = (icons[i] != MarkerIcons.Icon.NONE ? iconHalf : half) * factor;
-            // An icon has a frame in the color of its kind, a dot is filled with this color.
-            MapShapes.rectangle(buffer, matrix, x - size - 1, y - size - 1, x + size + 1, y + size + 1, OUTLINE);
-            MapShapes.rectangle(buffer, matrix, x - size, y - size, x + size, y + size, 0xFF000000 | entry.color());
+            float size;
+            if (icons[i] == MarkerIcons.Icon.HEAD) {
+                // A head has no frame: its outline follows its shape (see MobHeads).
+                size = headSide / 2 * factor;
+            } else {
+                size = (icons[i] == MarkerIcons.Icon.ITEM ? iconHalf : half) * factor;
+                // The icon of an item has a frame in the color of its kind, a dot is filled with this color.
+                MapShapes.rectangle(buffer, matrix, x - size - 1, y - size - 1, x + size + 1, y + size + 1, OUTLINE);
+                MapShapes.rectangle(buffer, matrix, x - size, y - size, x + size, y + size,
+                        0xFF000000 | entry.color());
+            }
             if (icons[i] == MarkerIcons.Icon.ITEM) {
                 MapShapes.rectangle(buffer, matrix, x - size + FRAME, y - size + FRAME, x + size - FRAME,
                         y + size - FRAME, ITEM_BACKGROUND);
@@ -143,19 +155,21 @@ public final class EntityMarkers {
         }
         MapShapes.draw(buffer);
         if (heads || items) {
-            drawIcons(graphics, entities, icons, iconHalf);
+            drawIcons(graphics, entities, icons, iconHalf, headSide, MarkerIcons.outlineOffsets(guiScale));
         }
     }
 
-    /** Draws the heads, then the icons of the items. */
+    /** Draws the heads with their outlines, then the icons of the items. */
     private static void drawIcons(GuiGraphics graphics, List<Shown> entities, MarkerIcons.Icon[] icons,
-            float iconHalf) {
+            float iconHalf, float headSide, float[][] offsets) {
+        boolean kindOutline = CartofoldClientConfig.HEAD_KIND_OUTLINE.get();
         boolean depthTest = MobHeads.begin(graphics);
         for (int i = 0; i < entities.size(); i++) {
             Shown entry = entities.get(i);
             if (icons[i] == MarkerIcons.Icon.HEAD) {
                 float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
-                MobHeads.draw(graphics, entry.entity(), entry.x(), entry.y(), 2 * (iconHalf * factor - FRAME));
+                int outline = kindOutline ? 0xFF000000 | entry.color() : OUTLINE;
+                MobHeads.draw(graphics, entry.entity(), entry.x(), entry.y(), headSide * factor, offsets, outline);
             }
         }
         MobHeads.end(graphics, depthTest);

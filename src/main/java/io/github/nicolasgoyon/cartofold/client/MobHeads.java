@@ -3,6 +3,7 @@ package io.github.nicolasgoyon.cartofold.client;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
 import java.lang.reflect.Method;
@@ -34,13 +35,15 @@ import org.lwjgl.opengl.GL11;
  * The heads of the mobs on the maps. The head comes from the model of the entity and from its texture, so the mobs of
  * the other mods also show their heads. The model gives its head in one of these ways: the interface
  * {@link HeadedModel}, a part with the name {@code head} in a {@link HierarchicalModel}, or the first head part of an
- * {@link AgeableListModel}. The frame of the head fits the skull of the head (see {@link MarkerIcons#skull}).
- * A cache keeps the head and its box for each model. A model with no head gives no head:
- * the entity then shows as a dot.
+ * {@link AgeableListModel}. The size of the head is the size of its skull (see {@link MarkerIcons#skull}). The head
+ * has no frame: a thin outline follows the shape of the head, with its ears, horns and hats. A cache keeps the head
+ * and its box for each model. A model with no head gives no head: the entity then shows as a dot.
  */
 final class MobHeads {
     /** The depth of the center of a head on the screen. The mask of the round minimap is in front of it. */
-    private static final float DEPTH = 20;
+    private static final float DEPTH = 30;
+    /** The color that keeps the colors of the texture. */
+    private static final int WHITE = 0xFFFFFFFF;
 
     /** A head of a model, with the center and the size of its box in units of blocks. */
     private record Head(ModelPart part, float centerX, float centerY, float centerZ, float size) {
@@ -59,13 +62,17 @@ final class MobHeads {
     }
 
     /**
-     * Draws the head of an entity, centered on a point of the screen. Call {@link #begin} before the first head and
-     * {@link #end} after the last head.
+     * Draws the head of an entity with its outline, centered on a point of the screen. The outline is the head in one
+     * color at each offset, under the head. Call {@link #begin} before the first head and {@link #end} after the last
+     * head.
      *
-     * @param side the side of the square of the head, in units of the screen
+     * @param side    the side of the skull of the head, in units of the screen
+     * @param offsets the offsets of the copies of the outline (see {@link MarkerIcons#outlineOffsets})
+     * @param outline the color of the outline, as ARGB
      * @return false if the entity has no head
      */
-    static boolean draw(GuiGraphics graphics, Entity entity, float x, float y, float side) {
+    static boolean draw(GuiGraphics graphics, Entity entity, float x, float y, float side, float[][] offsets,
+            int outline) {
         Optional<Head> found = head(entity);
         if (found.isEmpty()) {
             return false;
@@ -76,22 +83,31 @@ final class MobHeads {
             return false;
         }
         float scale = MarkerIcons.fitScale(head.size(), head.size(), side);
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x, y, DEPTH);
-        // The same transformation as an entity in the inventory: the face of the model looks at the screen.
-        pose.scale(scale, scale, -scale);
-        pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
+        VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.entityCutoutNoCull(texture));
         PartPose saved = head.part().storePose();
         head.part().resetPose();
         try {
-            head.part().render(pose, graphics.bufferSource().getBuffer(RenderType.entityCutoutNoCull(texture)),
-                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            // The outline is behind all the head: its depth is lower by more than the depth of the head.
+            float outlineDepth = Math.max(1, DEPTH - 2 * side - 1);
+            for (float[] offset : offsets) {
+                render(graphics.pose(), buffer, head, x + offset[0], y + offset[1], outlineDepth, scale, outline);
+            }
+            render(graphics.pose(), buffer, head, x, y, DEPTH, scale, WHITE);
         } finally {
             head.part().loadPose(saved);
-            pose.popPose();
         }
         return true;
+    }
+
+    private static void render(PoseStack pose, VertexConsumer buffer, Head head, float x, float y, float depth,
+            float scale, int color) {
+        pose.pushPose();
+        pose.translate(x, y, depth);
+        // The same transformation as an entity in the inventory: the face of the model looks at the screen.
+        pose.scale(scale, scale, -scale);
+        pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
+        head.part().render(pose, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+        pose.popPose();
     }
 
     /**
@@ -194,7 +210,7 @@ final class MobHeads {
 
     /**
      * The box of a head in its pose of rest, in units of blocks. The box is the box of the skull (see
-     * {@link MarkerIcons#skull}): the ears, the hats and the snouts can go a little out of the frame.
+     * {@link MarkerIcons#skull}): the ears, the hats and the snouts can go a little out of this box.
      */
     private static Optional<Head> box(ModelPart part) {
         List<float[]> bounds = new ArrayList<>();
