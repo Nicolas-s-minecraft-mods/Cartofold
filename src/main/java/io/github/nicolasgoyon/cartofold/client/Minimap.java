@@ -22,7 +22,8 @@ import org.lwjgl.opengl.GL11;
 
 /**
  * The minimap: a layer of the screen of the game. It shows the map around the player, the north, the arrow of the
- * player and the coordinates (see {@link CartofoldClientConfig} for the settings).
+ * player and the coordinates (see {@link CartofoldClientConfig} for the settings). The waypoints, the arrow and the
+ * north are in front of the markers of the entities.
  */
 public final class Minimap {
     private static final int BACKGROUND = 0xFF101010;
@@ -91,11 +92,18 @@ public final class Minimap {
         graphics.flush();
         EntityMarkers.render(graphics, minecraft.level.dimension(), projection, MapViewKind.MINIMAP, partialTick,
                 null);
+        // The waypoints, the arrow and the north are in front of the heads and of the item icons.
+        MapShapes.clearDepth(graphics);
         if (CartofoldClientConfig.MINIMAP_WAYPOINTS.get()) {
+            if (round) {
+                writeRoundMask(graphics, size, centerX, centerY, radius);
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            }
             WaypointMarkers.renderMinimap(graphics, minecraft.level.dimension(), projection, round);
-        }
-        if (round) {
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            if (round) {
+                MapShapes.clearDepth(graphics);
+            }
         }
 
         MapShapes.drawArrow(graphics, centerX, centerY, (float) MinimapLayout.arrowRotation(rotate, yaw));
