@@ -57,8 +57,8 @@ import org.lwjgl.opengl.GL11;
  *   <li>The whole model, seen from the front, for example the slime and the silverfish.
  * </ol>
  *
- * <p>The fields of the model next to the head with the same pivot and with the name of a piece of a head (see
- * {@link MarkerIcons#isHeadPiece}) go with the head, for example the ears of the rabbit. The size of a head is the
+ * <p>When the head is a field of the model, the fields next to the head with the same pivot and with the name of a
+ * piece of a head (see {@link MarkerIcons#isHeadPiece}) go with the head, for example the ears of the rabbit. The size of a head is the
  * size of its skull (see {@link MarkerIcons#skull}). The size of a whole model is the size of all its boxes. The head
  * has no frame: a thin outline follows the shape of the head, with its ears, horns and hats. A cache keeps the head
  * and its box for each model. A model with no parts gives no head: the entity then shows as a dot.
@@ -205,8 +205,10 @@ final class MobHeads {
             if (head == null) {
                 head = search(trees, MarkerIcons::headPath);
             }
+            boolean field = false;
             if (head == null) {
                 head = fields.get("head");
+                field = head != null;
             }
             if (head == null && model instanceof AgeableListModel<?>) {
                 head = first(parts(model, AgeableListModel.class, "headParts"));
@@ -222,7 +224,10 @@ final class MobHeads {
             }
             if (head != null) {
                 List<ModelPart> inner = innerHead(head);
-                return box(inner != null ? inner : withPieces(head, fields), true);
+                // Only a model that keeps its head in a field keeps the pieces of the head in fields too. The other
+                // models can have fields that draw only in some cases, for example the ears of a player model.
+                List<ModelPart> parts = field ? withPieces(head, fields) : List.of(head);
+                return box(inner != null ? inner : parts, true);
             }
             return box(trees, false);
         } catch (RuntimeException e) {
