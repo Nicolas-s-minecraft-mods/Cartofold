@@ -160,6 +160,8 @@ public final class WorldMapScreen extends Screen {
         MapView.render(graphics, key, projection, MapViewKind.WORLD_MAP, layer -> true, labels);
         if (state.showsEntities()) {
             EntityMarkers.render(graphics, dimension, projection, MapViewKind.WORLD_MAP, partialTick, labels);
+            // The waypoints, the names and the arrow are in front of the heads and of the item icons.
+            MapShapes.clearDepth(graphics);
         }
         if (CartofoldClientConfig.WORLD_MAP_WAYPOINTS.get()) {
             WaypointMarkers.renderWorldMap(graphics, dimension, projection,

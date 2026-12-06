@@ -8,9 +8,11 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 
 /** Shapes that the map views draw on the screen: the arrow of the player and the markers of the waypoints. */
 public final class MapShapes {
@@ -18,6 +20,15 @@ public final class MapShapes {
     private static final int ARROW_OUTLINE = 0xFF000000;
 
     private MapShapes() {
+    }
+
+    /**
+     * Sends the waiting draws and clears the depth buffer. The heads and the item icons draw at a positive depth. Call
+     * this method after them: the next draws (waypoints, names, the arrow of the player) are then in front of them.
+     */
+    public static void clearDepth(GuiGraphics graphics) {
+        graphics.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
     /** Draws the arrow of the player at a point, turned clockwise by an angle. With an angle of 0, it points to the top. */
