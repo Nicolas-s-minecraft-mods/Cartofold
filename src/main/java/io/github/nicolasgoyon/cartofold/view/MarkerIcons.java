@@ -17,8 +17,10 @@ import java.util.Optional;
 public final class MarkerIcons {
     /** The maximum number of icons that a view draws in one frame. */
     public static final int MAX_ICONS = 64;
-    /** The default side of a head, in pixels of the window. */
-    public static final int DEFAULT_HEAD_PIXELS = 8;
+    /** The default side of a head on the minimap, in pixels of the window. */
+    public static final int DEFAULT_HEAD_PIXELS = 12;
+    /** The default side of a head on the map of the world, in pixels of the window. */
+    public static final int DEFAULT_WORLD_MAP_HEAD_PIXELS = 16;
     /** The smallest side of a head in the settings, in pixels of the window. */
     public static final int MIN_HEAD_PIXELS = 4;
     /** The largest side of a head in the settings, in pixels of the window. */

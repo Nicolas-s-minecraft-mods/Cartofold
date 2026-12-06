@@ -114,10 +114,14 @@ class MarkerIconsTest {
     }
 
     @Test
-    void theDefaultHeadIsSmall() {
-        // The head of the owner: 48 pixels at the GUI scale 4. The default is at most a sixth of it.
-        assertEquals(8, MarkerIcons.DEFAULT_HEAD_PIXELS);
-        assertEquals(2, MarkerIcons.headSide(MarkerIcons.DEFAULT_HEAD_PIXELS, 4), 1e-6);
+    void theDefaultHeadsAreSmallAndLargerOnTheMapOfTheWorld() {
+        // The head of the owner: 48 pixels at the GUI scale 4. The default of the minimap is a quarter of it.
+        assertEquals(12, MarkerIcons.DEFAULT_HEAD_PIXELS);
+        assertEquals(16, MarkerIcons.DEFAULT_WORLD_MAP_HEAD_PIXELS);
+        assertEquals(3, MarkerIcons.headSide(MarkerIcons.DEFAULT_HEAD_PIXELS, 4), 1e-6);
+        assertEquals(4, MarkerIcons.headSide(MarkerIcons.DEFAULT_WORLD_MAP_HEAD_PIXELS, 4), 1e-6);
+        assertTrue(MarkerIcons.DEFAULT_HEAD_PIXELS >= MarkerIcons.MIN_HEAD_PIXELS);
+        assertTrue(MarkerIcons.DEFAULT_WORLD_MAP_HEAD_PIXELS <= MarkerIcons.MAX_HEAD_PIXELS);
     }
 
     @Test
