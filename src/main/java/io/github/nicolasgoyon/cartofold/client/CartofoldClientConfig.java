@@ -241,12 +241,12 @@ public final class CartofoldClientConfig {
         ITEM_ICONS = builder.comment("Show the icon of each item on the ground, in place of a dot. The setting objects"
                 + " selects if the items show.").translation("cartofold.configuration.entities.item_icons")
                 .define("itemIcons", true);
-        HEAD_SIZE = builder.comment("The size of a head on the minimap, in pixels of the window. The GUI scale does"
-                + " not change it.").translation("cartofold.configuration.entities.head_size")
+        HEAD_SIZE = builder.comment("The size of a head and of an item icon on the minimap, in pixels of the window."
+                + " The GUI scale does not change it.").translation("cartofold.configuration.entities.head_size")
                 .defineInRange("headSize", MarkerIcons.DEFAULT_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
                         MarkerIcons.MAX_HEAD_PIXELS);
-        HEAD_KIND_OUTLINE = builder.comment("Give the outline of a head the color of the kind of the entity (for"
-                + " example red for a hostile mob), in place of black.")
+        HEAD_KIND_OUTLINE = builder.comment("Give the outline of a head or of an item icon the color of the kind of the"
+                + " entity (for example red for a hostile mob), in place of black.")
                 .translation("cartofold.configuration.entities.head_kind_outline").define("headKindOutline", false);
         builder.comment("The loaded entities on the map of the world.")
                 .translation("cartofold.configuration.entities.world_map").push("worldMap");
@@ -255,8 +255,8 @@ public final class CartofoldClientConfig {
                     .translation("cartofold.configuration.entities." + kind.key())
                     .define(kind.key(), kind != EntityKind.OBJECTS));
         }
-        WORLD_MAP_HEAD_SIZE = builder.comment("The size of a head on the map of the world, in pixels of the window."
-                + " The GUI scale does not change it.").translation("cartofold.configuration.entities.head_size")
+        WORLD_MAP_HEAD_SIZE = builder.comment("The size of a head and of an item icon on the map of the world, in pixels of"
+                + " the window. The GUI scale does not change it.").translation("cartofold.configuration.entities.head_size")
                 .defineInRange("headSize", MarkerIcons.DEFAULT_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
                         MarkerIcons.MAX_HEAD_PIXELS);
         builder.pop();
