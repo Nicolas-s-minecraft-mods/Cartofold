@@ -217,7 +217,8 @@ final class MobHeads {
                 }
             }
             if (head != null) {
-                return box(withPieces(head, fields), true);
+                List<ModelPart> inner = innerHead(head);
+                return box(inner != null ? inner : withPieces(head, fields), true);
             }
             return box(whole(model, root, fields), false);
         } catch (RuntimeException e) {
@@ -241,6 +242,34 @@ final class MobHeads {
             }
         }
         return parts;
+    }
+
+    /**
+     * The part with the name {@code head} in a larger head part, with the pieces of the head next to it, or null. For
+     * example the head parts of the horse have the neck, the mane, the head and the mouth: the maps draw only the head
+     * and the mouth.
+     */
+    @Nullable
+    private static List<ModelPart> innerHead(ModelPart head) {
+        List<String> paths = paths(head);
+        Optional<List<String>> path = MarkerIcons.headPath(paths);
+        if (path.isEmpty()) {
+            return null;
+        }
+        List<String> names = path.get();
+        List<String> parentNames = names.subList(0, names.size() - 1);
+        ModelPart parent = child(head, parentNames);
+        String prefix = parentNames.isEmpty() ? "/" : "/" + String.join("/", parentNames) + "/";
+        Map<String, ModelPart> siblings = new LinkedHashMap<>();
+        for (String each : paths) {
+            if (each.startsWith(prefix) && parent != null) {
+                String name = each.substring(prefix.length()).split("/", 2)[0];
+                if (!name.isEmpty() && parent.hasChild(name)) {
+                    siblings.putIfAbsent(name, parent.getChild(name));
+                }
+            }
+        }
+        return withPieces(siblings.get(names.get(names.size() - 1)), siblings);
     }
 
     /** All the parts of a model, with no part twice. */
