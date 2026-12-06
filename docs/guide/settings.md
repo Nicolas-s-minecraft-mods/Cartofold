@@ -14,7 +14,7 @@ Change the keys in the controls of the game.
 
 ## Settings
 
-Open the settings from the list of the mods, or with the button **Settings** of the map of the world. The file is `config/cartofold-client.toml`.
+Open the settings from the list of the mods, or with the button **Settings** of the map of the world. The screen has the buttons **Settings of the client** and **Settings of the server**. The file of the client is `config/cartofold-client.toml`.
 
 When you open a section of the settings with the keyboard, the focus goes to the button **Done**. Thus no tooltip covers the rows. Push Tab to go to the rows.
 
@@ -95,8 +95,8 @@ The section `entities` selects the loaded entities on the minimap, and its secti
 | `hiddenKinds` | empty | The identifiers of the kinds of entities of the other mods that the maps do not show, for example `mymod:caravans`. The two views use it. |
 | `heads` | true | Show the head of each mob and player, in place of a dot. A mob with no head in its model shows a small front view of its model. The two views use it. |
 | `itemIcons` | true | Show the icon of each item on the ground, in place of a dot. The setting `objects` selects if the items show. The two views use it. |
-| `headSize` | 8 | The size of the skull of a head on the minimap, in pixels of the window, from 4 to 64. The GUI scale does not change it. The section `worldMap` has its own `headSize` for the map of the world. |
-| `headKindOutline` | false | Give the outline of a head the color of the kind of the entity (for example red for a hostile mob), in place of black. The two views use it. |
+| `headSize` | 12 | The size of the skull of a head and of an item icon on the minimap, in pixels of the window, from 4 to 64. The GUI scale does not change it. The section `worldMap` has its own `headSize` for the map of the world, with the default 16. A configuration file keeps its value: delete the line to get the new default. |
+| `headKindOutline` | false | Give the outline of a head or of an item icon the color of the kind of the entity (for example red for a hostile mob), in place of black. The two views use it. |
 
 Other mods can give their entities a kind with its own color (for example the caravans of a mod). Such an entity keeps the setting of its kind of Cartofold: a caravan that is a passive mob shows only when `passive` is true.
 

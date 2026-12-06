@@ -9,17 +9,18 @@ import java.util.Optional;
 
 /**
  * The rules of the icons of the entities on the maps: the head of a mob or a player, and the icon of an item on the
- * ground (see {@link #icon}). An icon costs more
+ * ground (see {@link #icon}). A head and an item icon have the same size (see {@link #headSide}) and the same outline
+ * (see {@link #outlineOffsets}). An icon costs more
  * time to draw than a dot, so a view draws at most {@link #MAX_ICONS} icons. The entities nearest to the player get
  * the icons, and the other entities show as dots.
  */
 public final class MarkerIcons {
     /** The maximum number of icons that a view draws in one frame. */
     public static final int MAX_ICONS = 64;
-    /** The half side of the icon of an item, in units of the screen, before the scale of the markers. */
-    public static final float HALF = 4f;
-    /** The default side of a head, in pixels of the window. */
-    public static final int DEFAULT_HEAD_PIXELS = 8;
+    /** The default side of a head on the minimap, in pixels of the window. */
+    public static final int DEFAULT_HEAD_PIXELS = 12;
+    /** The default side of a head on the map of the world, in pixels of the window. */
+    public static final int DEFAULT_WORLD_MAP_HEAD_PIXELS = 16;
     /** The smallest side of a head in the settings, in pixels of the window. */
     public static final int MIN_HEAD_PIXELS = 4;
     /** The largest side of a head in the settings, in pixels of the window. */
@@ -119,6 +120,19 @@ public final class MarkerIcons {
             }
         }
         return offsets;
+    }
+
+    /**
+     * The color of a vertex of a copy of the outline. The color of the outline replaces the color of the vertex. The
+     * alpha of the vertex stays, so a transparent vertex stays transparent.
+     *
+     * @param outline the color of the outline, as ARGB
+     * @param alpha   the alpha of the vertex, from 0 to 255
+     * @return the color of the vertex, as ARGB
+     */
+    public static int outlineColor(int outline, int alpha) {
+        int a = (outline >>> 24) * Math.clamp(alpha, 0, 255) / 255;
+        return a << 24 | (outline & 0xFFFFFF);
     }
 
     /**
