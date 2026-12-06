@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
@@ -46,12 +47,13 @@ import org.lwjgl.opengl.GL11;
  *
  * <ol>
  *   <li>The interface {@link HeadedModel}.
- *   <li>A part with the name {@code head} in a {@link HierarchicalModel}, or a field {@code head} of the model.
+ *   <li>A part with the name {@code head} in the part trees, or a field {@code head} of the model. The part trees are
+ *       the root of a {@link HierarchicalModel}, or the top parts of the other models.
  *   <li>The first head part of an {@link AgeableListModel}.
  *   <li>A part with a name that contains {@code head}, for example {@code center_head}. Of two such parts, the part
  *       with the largest skull.
  *   <li>A part or a field with the name {@code body}: the mobs that are only a head, for example the ghast, the squid,
- *       the strider and the fish.
+ *       the strider, the fish and the bee.
  *   <li>The whole model, seen from the front, for example the slime and the silverfish.
  * </ol>
  *
@@ -194,12 +196,14 @@ final class MobHeads {
         try {
             ModelPart root = model instanceof HierarchicalModel<?> hierarchical ? hierarchical.root() : null;
             Map<String, ModelPart> fields = fields(model);
+            // The part trees of the model: the root, or the top parts of a model with no root.
+            List<ModelPart> trees = root != null ? List.of(root) : whole(model, null, fields);
             ModelPart head = null;
             if (model instanceof HeadedModel headed) {
                 head = headed.getHead();
             }
-            if (head == null && root != null) {
-                head = child(root, MarkerIcons.headPath(paths(root)).orElse(null));
+            if (head == null) {
+                head = search(trees, MarkerIcons::headPath);
             }
             if (head == null) {
                 head = fields.get("head");
@@ -208,23 +212,36 @@ final class MobHeads {
                 head = first(parts(model, AgeableListModel.class, "headParts"));
             }
             if (head == null) {
-                head = largestHeadLike(root);
+                head = largestHeadLike(trees);
             }
             if (head == null) {
-                head = root != null ? child(root, MarkerIcons.partPath(paths(root), BODY).orElse(null)) : null;
-                if (head == null) {
-                    head = fields.get(BODY);
-                }
+                head = search(trees, paths -> MarkerIcons.partPath(paths, BODY));
+            }
+            if (head == null) {
+                head = fields.get(BODY);
             }
             if (head != null) {
                 List<ModelPart> inner = innerHead(head);
                 return box(inner != null ? inner : withPieces(head, fields), true);
             }
-            return box(whole(model, root, fields), false);
+            return box(trees, false);
         } catch (RuntimeException e) {
             Cartofold.LOGGER.debug("No head for the model {}", model.getClass().getName(), e);
             return Optional.empty();
         }
+    }
+
+    /** The first part that a search finds in the part trees, or null. */
+    @Nullable
+    private static ModelPart search(List<ModelPart> trees,
+            Function<List<String>, Optional<List<String>>> finder) {
+        for (ModelPart tree : trees) {
+            ModelPart part = child(tree, finder.apply(paths(tree)).orElse(null));
+            if (part != null) {
+                return part;
+            }
+        }
+        return null;
     }
 
     /** The head and the fields with the same pivot and with the name of a piece of a head (ears, nose, hat). */
@@ -303,20 +320,19 @@ final class MobHeads {
         return top;
     }
 
-    /** The part with a name that contains {@code head} and with the largest skull, or null. */
+    /** The part with a name that contains {@code head} and with the largest skull in the part trees, or null. */
     @Nullable
-    private static ModelPart largestHeadLike(@Nullable ModelPart root) {
-        if (root == null) {
-            return null;
-        }
+    private static ModelPart largestHeadLike(List<ModelPart> trees) {
         ModelPart best = null;
         float bestSize = 0;
-        for (List<String> path : MarkerIcons.headLikePaths(paths(root))) {
-            ModelPart part = child(root, path);
-            Optional<Head> head = part == null ? Optional.empty() : box(List.of(part), true);
-            if (head.isPresent() && head.get().size() > bestSize) {
-                best = part;
-                bestSize = head.get().size();
+        for (ModelPart tree : trees) {
+            for (List<String> path : MarkerIcons.headLikePaths(paths(tree))) {
+                ModelPart part = child(tree, path);
+                Optional<Head> head = part == null ? Optional.empty() : box(List.of(part), true);
+                if (head.isPresent() && head.get().size() > bestSize) {
+                    best = part;
+                    bestSize = head.get().size();
+                }
             }
         }
         return best;
