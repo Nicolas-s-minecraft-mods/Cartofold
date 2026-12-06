@@ -2,9 +2,13 @@ package io.github.nicolasgoyon.cartofold.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class MarkerIconsTest {
@@ -90,5 +94,94 @@ class MarkerIconsTest {
     void otherEntitiesHaveNoIcon() {
         // A boat, or a mob with no head in its model.
         assertEquals(MarkerIcons.Icon.NONE, MarkerIcons.icon(false, false, true, true));
+    }
+
+    @Test
+    void headSideIsInPixelsOfTheWindow() {
+        // The same 8 pixels at each GUI scale: 4 units at the scale 2, 2 units at the scale 4.
+        assertEquals(8, MarkerIcons.headSide(8, 1), 1e-6);
+        assertEquals(4, MarkerIcons.headSide(8, 2), 1e-6);
+        assertEquals(8 / 3f, MarkerIcons.headSide(8, 3), 1e-6);
+        assertEquals(2, MarkerIcons.headSide(8, 4), 1e-6);
+        assertEquals(8, MarkerIcons.headSide(8, 2) * 2, 1e-6);
+    }
+
+    @Test
+    void headSideStaysInTheLimitsOfTheSetting() {
+        assertEquals(MarkerIcons.MIN_HEAD_PIXELS / 2f, MarkerIcons.headSide(1, 2), 1e-6);
+        assertEquals(MarkerIcons.MAX_HEAD_PIXELS / 2f, MarkerIcons.headSide(500, 2), 1e-6);
+        assertEquals(8, MarkerIcons.headSide(8, 0), 1e-6);
+    }
+
+    @Test
+    void theDefaultHeadIsSmall() {
+        // The head of the owner: 48 pixels at the GUI scale 4. The default is at most a sixth of it.
+        assertEquals(8, MarkerIcons.DEFAULT_HEAD_PIXELS);
+        assertEquals(2, MarkerIcons.headSide(MarkerIcons.DEFAULT_HEAD_PIXELS, 4), 1e-6);
+    }
+
+    @Test
+    void outlineHasEightOffsetsOfOnePixel() {
+        float[][] offsets = MarkerIcons.outlineOffsets(4);
+
+        assertEquals(8, offsets.length);
+        Set<String> seen = new HashSet<>();
+        for (float[] offset : offsets) {
+            assertEquals(2, offset.length);
+            assertTrue(offset[0] != 0 || offset[1] != 0, "no copy at the center");
+            assertEquals(0.25f, Math.max(Math.abs(offset[0]), Math.abs(offset[1])), 1e-6);
+            assertTrue(Math.abs(offset[0]) == 0 || Math.abs(offset[0]) == 0.25f);
+            assertTrue(Math.abs(offset[1]) == 0 || Math.abs(offset[1]) == 0.25f);
+            seen.add(Math.signum(offset[0]) + "," + Math.signum(offset[1]));
+        }
+        assertEquals(8, seen.size(), "the 4 sides and the 4 corners");
+    }
+
+    @Test
+    void outlineIsOnePixelAtEachGuiScale() {
+        assertEquals(-1, MarkerIcons.outlineOffsets(1)[0][0], 1e-6);
+        assertEquals(-0.5f, MarkerIcons.outlineOffsets(2)[0][0], 1e-6);
+        assertEquals(-1, MarkerIcons.outlineOffsets(0)[0][0], 1e-6);
+    }
+
+    @Test
+    void partPathFindsABodyNearestToTheRoot() {
+        // A ghast: the body is the face, the tentacles are next to it.
+        assertEquals(Optional.of(List.of("body")),
+                MarkerIcons.partPath(List.of("/body", "/tentacle0", "/tentacle1"), "body"));
+        assertEquals(Optional.of(List.of("Body")), MarkerIcons.partPath(List.of("/Body/fin", "/Body"), "body"));
+        assertEquals(Optional.empty(), MarkerIcons.partPath(List.of("/cube", "/right_eye"), "body"));
+    }
+
+    @Test
+    void headLikePathsFindTheHeadsOfTheWither() {
+        List<List<String>> found = MarkerIcons.headLikePaths(
+                List.of("/shoulders", "/center_head", "/right_head", "/left_head", "/ribcage/head_spike"));
+
+        assertEquals(List.of(List.of("center_head"), List.of("right_head"), List.of("left_head")), found);
+    }
+
+    @Test
+    void headLikePathsKeepOnlyTheSmallestDepth() {
+        List<List<String>> found = MarkerIcons.headLikePaths(
+                List.of("/body/neck/upper_head", "/body/lower_head", "/body/lower_head/jaw", "/tail"));
+
+        assertEquals(List.of(List.of("body", "lower_head")), found);
+        assertTrue(MarkerIcons.headLikePaths(List.of("/cube", "/mouth")).isEmpty());
+    }
+
+    @Test
+    void headPiecesUseTheWordsOfTheName() {
+        // The rabbit keeps its ears and its nose next to its head.
+        assertTrue(MarkerIcons.isHeadPiece("rightEar"));
+        assertTrue(MarkerIcons.isHeadPiece("left_ear"));
+        assertTrue(MarkerIcons.isHeadPiece("nose"));
+        assertTrue(MarkerIcons.isHeadPiece("hat"));
+        assertTrue(MarkerIcons.isHeadPiece("hat_rim"));
+        assertTrue(MarkerIcons.isHeadPiece("leftHorns"));
+        // The feet and the body are not pieces of the head, also when a word contains "ear".
+        assertFalse(MarkerIcons.isHeadPiece("leftRearFoot"));
+        assertFalse(MarkerIcons.isHeadPiece("body"));
+        assertFalse(MarkerIcons.isHeadPiece("bearing"));
     }
 }

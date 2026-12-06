@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.cartofold.client;
 
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.view.EntityKind;
+import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
 import io.github.nicolasgoyon.cartofold.view.MarkerSizes;
 import io.github.nicolasgoyon.cartofold.view.MinimapLayout;
 import io.github.nicolasgoyon.cartofold.view.SpeedZoom;
@@ -109,6 +110,11 @@ public final class CartofoldClientConfig {
     public static final ModConfigSpec.IntValue ENTITIES_HEIGHT;
     public static final ModConfigSpec.BooleanValue ENTITY_HEADS;
     public static final ModConfigSpec.BooleanValue ITEM_ICONS;
+    /** The side of a head on the minimap, in pixels of the window. */
+    public static final ModConfigSpec.IntValue HEAD_SIZE;
+    /** The side of a head on the map of the world, in pixels of the window. */
+    public static final ModConfigSpec.IntValue WORLD_MAP_HEAD_SIZE;
+    public static final ModConfigSpec.BooleanValue HEAD_KIND_OUTLINE;
     public static final ModConfigSpec.BooleanValue HUD;
     public static final ModConfigSpec.BooleanValue HUD_WAYPOINTS;
     public static final ModConfigSpec.IntValue HUD_MIN_DISTANCE;
@@ -230,11 +236,18 @@ public final class CartofoldClientConfig {
                 + " do not show.").translation("cartofold.configuration.entities.hidden_kinds")
                 .defineListAllowEmpty("hiddenKinds", List.of(), () -> "", value -> value instanceof String);
         ENTITY_HEADS = builder.comment("Show the head of each mob and player, in place of a dot. A mob with no head in"
-                + " its model shows as a dot.").translation("cartofold.configuration.entities.heads")
+                + " its model shows a small front view of its model.").translation("cartofold.configuration.entities.heads")
                 .define("heads", true);
         ITEM_ICONS = builder.comment("Show the icon of each item on the ground, in place of a dot. The setting objects"
                 + " selects if the items show.").translation("cartofold.configuration.entities.item_icons")
                 .define("itemIcons", true);
+        HEAD_SIZE = builder.comment("The size of a head on the minimap, in pixels of the window. The GUI scale does"
+                + " not change it.").translation("cartofold.configuration.entities.head_size")
+                .defineInRange("headSize", MarkerIcons.DEFAULT_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
+                        MarkerIcons.MAX_HEAD_PIXELS);
+        HEAD_KIND_OUTLINE = builder.comment("Give the outline of a head the color of the kind of the entity (for"
+                + " example red for a hostile mob), in place of black.")
+                .translation("cartofold.configuration.entities.head_kind_outline").define("headKindOutline", false);
         builder.comment("The loaded entities on the map of the world.")
                 .translation("cartofold.configuration.entities.world_map").push("worldMap");
         for (EntityKind kind : EntityKind.values()) {
@@ -242,6 +255,10 @@ public final class CartofoldClientConfig {
                     .translation("cartofold.configuration.entities." + kind.key())
                     .define(kind.key(), kind != EntityKind.OBJECTS));
         }
+        WORLD_MAP_HEAD_SIZE = builder.comment("The size of a head on the map of the world, in pixels of the window."
+                + " The GUI scale does not change it.").translation("cartofold.configuration.entities.head_size")
+                .defineInRange("headSize", MarkerIcons.DEFAULT_HEAD_PIXELS, MarkerIcons.MIN_HEAD_PIXELS,
+                        MarkerIcons.MAX_HEAD_PIXELS);
         builder.pop();
         builder.pop();
         SPEC = builder.build();
