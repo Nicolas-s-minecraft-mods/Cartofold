@@ -237,7 +237,10 @@ public final class MapTiles {
                 image.setPixelRGBA(x, z, pixels[x + z * size]);
             }
         }
-        tile.texture.upload();
+        // The texture clamps its coordinates to the edge. With a repeat, a pixel at the edge of a tile can take the
+        // color of the opposite edge when a unit of the screen is not a whole number of pixels (GUI scale 3).
+        tile.texture.bind();
+        image.upload(0, 0, 0, 0, 0, size, size, false, true, false, false);
     }
 
     /**
