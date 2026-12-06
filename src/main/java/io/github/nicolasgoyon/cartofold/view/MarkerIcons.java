@@ -1,5 +1,6 @@
 package io.github.nicolasgoyon.cartofold.view;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -25,6 +26,9 @@ public final class MarkerIcons {
     public static final int MAX_HEAD_PIXELS = 64;
     /** The name of the part of a model that is the head. */
     private static final String HEAD = "head";
+    /** The words of the names of the pieces of a head (see {@link #isHeadPiece}). */
+    private static final List<String> HEAD_PIECES =
+            List.of("ear", "nose", "hat", "horn", "snout", "mouth", "jaw", "beard", "eye", "beak");
 
     /** The icon of an entity. */
     public enum Icon {
@@ -156,15 +160,109 @@ public final class MarkerIcons {
      * @return the names of the parts from the root to the head, or empty if the model has no head
      */
     public static Optional<List<String>> headPath(Collection<String> paths) {
+        return partPath(paths, HEAD);
+    }
+
+    /**
+     * Finds the part with a name in the parts of a model. Of two parts with this name, the result is the part nearest
+     * to the root. The case of the letters has no effect.
+     *
+     * @param paths the paths of the parts of the model, for example {@code /body/head/nose}
+     * @param name  the name of the part
+     * @return the names of the parts from the root to the part, or empty if the model has no such part
+     */
+    public static Optional<List<String>> partPath(Collection<String> paths, String name) {
         List<String> best = null;
         for (String path : paths) {
-            List<String> names = Arrays.stream(path.split("/")).filter(name -> !name.isEmpty()).toList();
+            List<String> names = names(path);
             for (int i = 0; i < names.size(); i++) {
-                if (HEAD.equals(names.get(i).toLowerCase(Locale.ROOT)) && (best == null || i + 1 < best.size())) {
+                if (name.equals(names.get(i).toLowerCase(Locale.ROOT)) && (best == null || i + 1 < best.size())) {
                     best = names.subList(0, i + 1);
                 }
             }
         }
         return Optional.ofNullable(best);
+    }
+
+    /**
+     * Finds the parts with a name that contains {@code head}, for example {@code center_head}, nearest to the root.
+     * The model can then select one of them, for example the part with the largest skull.
+     *
+     * @param paths the paths of the parts of the model
+     * @return the paths (names from the root) of the parts at the smallest depth, in the order of the paths, with no
+     *     duplicates. Empty if no part has such a name.
+     */
+    public static List<List<String>> headLikePaths(Collection<String> paths) {
+        List<List<String>> found = new ArrayList<>();
+        int depth = Integer.MAX_VALUE;
+        for (String path : paths) {
+            List<String> names = names(path);
+            for (int i = 0; i < names.size() && i <= depth; i++) {
+                if (!names.get(i).toLowerCase(Locale.ROOT).contains(HEAD)) {
+                    continue;
+                }
+                List<String> candidate = names.subList(0, i + 1);
+                if (i < depth) {
+                    depth = i;
+                    found.clear();
+                }
+                if (i == depth && !found.contains(candidate)) {
+                    found.add(candidate);
+                }
+                break;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * True if a part of a model with this name is a piece of a head: an ear, a nose, a hat, a horn, a snout, a mouth,
+     * a jaw, a beard, an eye or a beak. A model can keep these pieces next to the head, not in the head (for example
+     * the ears of the rabbit). The maps draw them with the head when they have the same pivot as the head.
+     *
+     * <p>The test uses the words of the name: {@code rightEar} and {@code right_ear} have the word {@code ear}, but
+     * {@code leftRearFoot} has no such word.
+     *
+     * @param name the name of the part, for example {@code rightEar} or {@code right_ear}
+     */
+    public static boolean isHeadPiece(String name) {
+        for (String word : words(name)) {
+            if (HEAD_PIECES.contains(word) || (word.endsWith("s") && HEAD_PIECES.contains(
+                    word.substring(0, word.length() - 1)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The words of a name, in small letters. A word ends at an underscore, and at a capital letter after a small letter
+     * or a digit.
+     */
+    private static List<String> words(String name) {
+        List<String> words = new ArrayList<>();
+        StringBuilder word = new StringBuilder();
+        char previous = 0;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            boolean limit = c == '_' || (Character.isUpperCase(c) && (Character.isLowerCase(previous)
+                    || Character.isDigit(previous)));
+            if (limit && word.length() > 0) {
+                words.add(word.toString().toLowerCase(Locale.ROOT));
+                word.setLength(0);
+            }
+            if (c != '_') {
+                word.append(c);
+            }
+            previous = c;
+        }
+        if (word.length() > 0) {
+            words.add(word.toString().toLowerCase(Locale.ROOT));
+        }
+        return words;
+    }
+
+    private static List<String> names(String path) {
+        return Arrays.stream(path.split("/")).filter(name -> !name.isEmpty()).toList();
     }
 }

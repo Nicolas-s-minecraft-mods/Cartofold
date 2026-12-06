@@ -2,6 +2,7 @@ package io.github.nicolasgoyon.cartofold.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -141,5 +142,46 @@ class MarkerIconsTest {
         assertEquals(-1, MarkerIcons.outlineOffsets(1)[0][0], 1e-6);
         assertEquals(-0.5f, MarkerIcons.outlineOffsets(2)[0][0], 1e-6);
         assertEquals(-1, MarkerIcons.outlineOffsets(0)[0][0], 1e-6);
+    }
+
+    @Test
+    void partPathFindsABodyNearestToTheRoot() {
+        // A ghast: the body is the face, the tentacles are next to it.
+        assertEquals(Optional.of(List.of("body")),
+                MarkerIcons.partPath(List.of("/body", "/tentacle0", "/tentacle1"), "body"));
+        assertEquals(Optional.of(List.of("Body")), MarkerIcons.partPath(List.of("/Body/fin", "/Body"), "body"));
+        assertEquals(Optional.empty(), MarkerIcons.partPath(List.of("/cube", "/right_eye"), "body"));
+    }
+
+    @Test
+    void headLikePathsFindTheHeadsOfTheWither() {
+        List<List<String>> found = MarkerIcons.headLikePaths(
+                List.of("/shoulders", "/center_head", "/right_head", "/left_head", "/ribcage/head_spike"));
+
+        assertEquals(List.of(List.of("center_head"), List.of("right_head"), List.of("left_head")), found);
+    }
+
+    @Test
+    void headLikePathsKeepOnlyTheSmallestDepth() {
+        List<List<String>> found = MarkerIcons.headLikePaths(
+                List.of("/body/neck/upper_head", "/body/lower_head", "/body/lower_head/jaw", "/tail"));
+
+        assertEquals(List.of(List.of("body", "lower_head")), found);
+        assertTrue(MarkerIcons.headLikePaths(List.of("/cube", "/mouth")).isEmpty());
+    }
+
+    @Test
+    void headPiecesUseTheWordsOfTheName() {
+        // The rabbit keeps its ears and its nose next to its head.
+        assertTrue(MarkerIcons.isHeadPiece("rightEar"));
+        assertTrue(MarkerIcons.isHeadPiece("left_ear"));
+        assertTrue(MarkerIcons.isHeadPiece("nose"));
+        assertTrue(MarkerIcons.isHeadPiece("hat"));
+        assertTrue(MarkerIcons.isHeadPiece("hat_rim"));
+        assertTrue(MarkerIcons.isHeadPiece("leftHorns"));
+        // The feet and the body are not pieces of the head, also when a word contains "ear".
+        assertFalse(MarkerIcons.isHeadPiece("leftRearFoot"));
+        assertFalse(MarkerIcons.isHeadPiece("body"));
+        assertFalse(MarkerIcons.isHeadPiece("bearing"));
     }
 }

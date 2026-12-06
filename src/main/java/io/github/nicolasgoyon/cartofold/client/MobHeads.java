@@ -6,18 +6,27 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
 import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.ListModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.LightTexture;
@@ -33,25 +42,46 @@ import org.lwjgl.opengl.GL11;
 
 /**
  * The heads of the mobs on the maps. The head comes from the model of the entity and from its texture, so the mobs of
- * the other mods also show their heads. The model gives its head in one of these ways: the interface
- * {@link HeadedModel}, a part with the name {@code head} in a {@link HierarchicalModel}, or the first head part of an
- * {@link AgeableListModel}. The size of the head is the size of its skull (see {@link MarkerIcons#skull}). The head
+ * the other mods also show their heads. The search for the head uses these steps, in this order:
+ *
+ * <ol>
+ *   <li>The interface {@link HeadedModel}.
+ *   <li>A part with the name {@code head} in a {@link HierarchicalModel}, or a field {@code head} of the model.
+ *   <li>The first head part of an {@link AgeableListModel}.
+ *   <li>A part with a name that contains {@code head}, for example {@code center_head}. Of two such parts, the part
+ *       with the largest skull.
+ *   <li>A part or a field with the name {@code body}: the mobs that are only a head, for example the ghast, the squid,
+ *       the strider and the fish.
+ *   <li>The whole model, seen from the front, for example the slime and the silverfish.
+ * </ol>
+ *
+ * <p>The fields of the model next to the head with the same pivot and with the name of a piece of a head (see
+ * {@link MarkerIcons#isHeadPiece}) go with the head, for example the ears of the rabbit. The size of a head is the
+ * size of its skull (see {@link MarkerIcons#skull}). The size of a whole model is the size of all its boxes. The head
  * has no frame: a thin outline follows the shape of the head, with its ears, horns and hats. A cache keeps the head
- * and its box for each model. A model with no head gives no head: the entity then shows as a dot.
+ * and its box for each model. A model with no parts gives no head: the entity then shows as a dot.
  */
 final class MobHeads {
     /** The depth of the center of a head on the screen. The mask of the round minimap is in front of it. */
     private static final float DEPTH = 30;
     /** The color that keeps the colors of the texture. */
     private static final int WHITE = 0xFFFFFFFF;
+    private static final String BODY = "body";
 
-    /** A head of a model, with the center and the size of its box in units of blocks. */
-    private record Head(ModelPart part, float centerX, float centerY, float centerZ, float size) {
+    /**
+     * A head of a model, with the center and the size of its box in units of blocks.
+     *
+     * @param parts the parts to draw
+     * @param all   the parts to draw and all their children: the draw puts them in their pose of rest
+     */
+    private record Head(List<ModelPart> parts, List<ModelPart> all, float centerX, float centerY, float centerZ,
+            float size) {
     }
 
     private static final Map<EntityModel<?>, Optional<Head>> CACHE = new WeakHashMap<>();
-    private static Method headParts;
-    private static boolean headPartsFailed;
+    /** The methods that give lists of parts, by class and name. */
+    private static final Map<String, Method> METHODS = new HashMap<>();
+    private static final Set<String> FAILED_METHODS = new HashSet<>();
 
     private MobHeads() {
     }
@@ -84,8 +114,11 @@ final class MobHeads {
         }
         float scale = MarkerIcons.fitScale(head.size(), head.size(), side);
         VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.entityCutoutNoCull(texture));
-        PartPose saved = head.part().storePose();
-        head.part().resetPose();
+        List<PartPose> saved = new ArrayList<>(head.all().size());
+        for (ModelPart part : head.all()) {
+            saved.add(part.storePose());
+            part.resetPose();
+        }
         try {
             // The outline is behind all the head: its depth is lower by more than the depth of the head.
             float outlineDepth = Math.max(1, DEPTH - 2 * side - 1);
@@ -94,7 +127,9 @@ final class MobHeads {
             }
             render(graphics.pose(), buffer, head, x, y, DEPTH, scale, WHITE);
         } finally {
-            head.part().loadPose(saved);
+            for (int i = 0; i < saved.size(); i++) {
+                head.all().get(i).loadPose(saved.get(i));
+            }
         }
         return true;
     }
@@ -106,7 +141,9 @@ final class MobHeads {
         // The same transformation as an entity in the inventory: the face of the model looks at the screen.
         pose.scale(scale, scale, -scale);
         pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
-        head.part().render(pose, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+        for (ModelPart part : head.parts()) {
+            part.render(pose, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+        }
         pose.popPose();
     }
 
@@ -155,105 +192,250 @@ final class MobHeads {
 
     private static Optional<Head> find(EntityModel<?> model) {
         try {
-            ModelPart part = null;
+            ModelPart root = model instanceof HierarchicalModel<?> hierarchical ? hierarchical.root() : null;
+            Map<String, ModelPart> fields = fields(model);
+            ModelPart head = null;
             if (model instanceof HeadedModel headed) {
-                part = headed.getHead();
-            } else if (model instanceof HierarchicalModel<?> hierarchical) {
-                part = child(hierarchical.root());
-            } else if (model instanceof AgeableListModel<?> ageable) {
-                part = firstHeadPart(ageable);
+                head = headed.getHead();
             }
-            return part == null ? Optional.empty() : box(part);
+            if (head == null && root != null) {
+                head = child(root, MarkerIcons.headPath(paths(root)).orElse(null));
+            }
+            if (head == null) {
+                head = fields.get("head");
+            }
+            if (head == null && model instanceof AgeableListModel<?>) {
+                head = first(parts(model, AgeableListModel.class, "headParts"));
+            }
+            if (head == null) {
+                head = largestHeadLike(root);
+            }
+            if (head == null) {
+                head = root != null ? child(root, MarkerIcons.partPath(paths(root), BODY).orElse(null)) : null;
+                if (head == null) {
+                    head = fields.get(BODY);
+                }
+            }
+            if (head != null) {
+                return box(withPieces(head, fields), true);
+            }
+            return box(whole(model, root, fields), false);
         } catch (RuntimeException e) {
             Cartofold.LOGGER.debug("No head for the model {}", model.getClass().getName(), e);
             return Optional.empty();
         }
     }
 
-    private static ModelPart child(ModelPart root) {
+    /** The head and the fields with the same pivot and with the name of a piece of a head (ears, nose, hat). */
+    private static List<ModelPart> withPieces(ModelPart head, Map<String, ModelPart> fields) {
+        List<ModelPart> parts = new ArrayList<>();
+        parts.add(head);
+        Set<ModelPart> inHead = head.getAllParts().collect(Collectors.toSet());
+        PartPose pivot = head.getInitialPose();
+        for (Map.Entry<String, ModelPart> entry : fields.entrySet()) {
+            ModelPart part = entry.getValue();
+            PartPose pose = part.getInitialPose();
+            if (!inHead.contains(part) && !parts.contains(part) && MarkerIcons.isHeadPiece(entry.getKey())
+                    && pose.x == pivot.x && pose.y == pivot.y && pose.z == pivot.z) {
+                parts.add(part);
+            }
+        }
+        return parts;
+    }
+
+    /** All the parts of a model, with no part twice. */
+    private static List<ModelPart> whole(EntityModel<?> model, @Nullable ModelPart root,
+            Map<String, ModelPart> fields) {
+        List<ModelPart> parts = new ArrayList<>();
+        if (root != null) {
+            parts.add(root);
+        } else if (model instanceof AgeableListModel<?>) {
+            parts.addAll(parts(model, AgeableListModel.class, "headParts"));
+            parts.addAll(parts(model, AgeableListModel.class, "bodyParts"));
+        } else if (model instanceof ListModel<?> list) {
+            list.parts().forEach(parts::add);
+        } else {
+            parts.addAll(fields.values());
+        }
+        // A part that is a child of another part draws with its parent.
+        List<ModelPart> top = new ArrayList<>();
+        for (ModelPart part : parts) {
+            boolean child = false;
+            for (ModelPart other : parts) {
+                if (other != part && other.getAllParts().anyMatch(descendant -> descendant == part)) {
+                    child = true;
+                    break;
+                }
+            }
+            if (!child && !top.contains(part)) {
+                top.add(part);
+            }
+        }
+        return top;
+    }
+
+    /** The part with a name that contains {@code head} and with the largest skull, or null. */
+    @Nullable
+    private static ModelPart largestHeadLike(@Nullable ModelPart root) {
+        if (root == null) {
+            return null;
+        }
+        ModelPart best = null;
+        float bestSize = 0;
+        for (List<String> path : MarkerIcons.headLikePaths(paths(root))) {
+            ModelPart part = child(root, path);
+            Optional<Head> head = part == null ? Optional.empty() : box(List.of(part), true);
+            if (head.isPresent() && head.get().size() > bestSize) {
+                best = part;
+                bestSize = head.get().size();
+            }
+        }
+        return best;
+    }
+
+    private static List<String> paths(ModelPart root) {
         List<String> paths = new ArrayList<>();
         root.visit(new PoseStack(), (pose, path, index, cube) -> paths.add(path));
-        Optional<List<String>> names = MarkerIcons.headPath(paths);
-        if (names.isEmpty()) {
+        return paths;
+    }
+
+    @Nullable
+    private static ModelPart child(ModelPart root, @Nullable List<String> names) {
+        if (names == null) {
             return null;
         }
         ModelPart part = root;
-        for (String name : names.get()) {
+        for (String name : names) {
             part = part.getChild(name);
         }
         return part;
     }
 
-    private static ModelPart firstHeadPart(AgeableListModel<?> model) {
-        if (headPartsFailed) {
-            return null;
+    /** The fields of the model with the type {@link ModelPart}, by name, from the class of the model to its parents. */
+    private static Map<String, ModelPart> fields(EntityModel<?> model) {
+        Map<String, ModelPart> fields = new LinkedHashMap<>();
+        for (Class<?> type = model.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (field.getType() != ModelPart.class || Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    if (field.get(model) instanceof ModelPart part) {
+                        fields.putIfAbsent(field.getName(), part);
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    Cartofold.LOGGER.debug("No access to the field {} of {}", field.getName(), type.getName(), e);
+                }
+            }
+        }
+        return fields;
+    }
+
+    /** The parts that a method with no parameters of a class of models gives, for example {@code headParts}. */
+    private static List<ModelPart> parts(EntityModel<?> model, Class<?> owner, String name) {
+        List<ModelPart> parts = new ArrayList<>();
+        String key = owner.getName() + "." + name;
+        if (FAILED_METHODS.contains(key)) {
+            return parts;
         }
         try {
-            if (headParts == null) {
-                headParts = ObfuscationReflectionHelper.findMethod(AgeableListModel.class, "headParts");
+            Method method = METHODS.get(key);
+            if (method == null) {
+                method = ObfuscationReflectionHelper.findMethod(owner, name);
+                METHODS.put(key, method);
             }
-            Object parts = headParts.invoke(model);
-            if (parts instanceof Iterable<?> iterable) {
+            Object result = method.invoke(model);
+            if (result instanceof Iterable<?> iterable) {
                 for (Object part : iterable) {
                     if (part instanceof ModelPart modelPart) {
-                        return modelPart;
+                        parts.add(modelPart);
                     }
                 }
             }
-            return null;
         } catch (ReflectiveOperationException | RuntimeException e) {
-            headPartsFailed = true;
-            Cartofold.LOGGER.debug("No access to the head parts of the models", e);
-            return null;
+            FAILED_METHODS.add(key);
+            Cartofold.LOGGER.debug("No access to the method {}", key, e);
         }
+        return parts;
+    }
+
+    @Nullable
+    private static ModelPart first(List<ModelPart> parts) {
+        return parts.isEmpty() ? null : parts.get(0);
     }
 
     /**
-     * The box of a head in its pose of rest, in units of blocks. The box is the box of the skull (see
-     * {@link MarkerIcons#skull}): the ears, the hats and the snouts can go a little out of this box.
+     * The box of parts in their pose of rest, in units of blocks.
+     *
+     * @param skull true for the box of the skull (see {@link MarkerIcons#skull}): the ears, the hats and the snouts can
+     *              go a little out of this box. False for the box of all the boxes of the parts.
      */
-    private static Optional<Head> box(ModelPart part) {
+    private static Optional<Head> box(List<ModelPart> parts, boolean skull) {
         List<float[]> bounds = new ArrayList<>();
         List<Float> volumes = new ArrayList<>();
-        PartPose saved = part.storePose();
-        part.resetPose();
+        List<ModelPart> all = parts.stream().flatMap(ModelPart::getAllParts).distinct().toList();
+        List<PartPose> saved = new ArrayList<>(all.size());
+        for (ModelPart part : all) {
+            saved.add(part.storePose());
+            part.resetPose();
+        }
         try {
             Vector3f corner = new Vector3f();
-            part.visit(new PoseStack(), (pose, path, index, cube) -> {
-                float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE,
-                        -Float.MAX_VALUE, -Float.MAX_VALUE};
-                for (int i = 0; i < 8; i++) {
-                    float cx = ((i & 1) == 0 ? cube.minX : cube.maxX) / 16f;
-                    float cy = ((i & 2) == 0 ? cube.minY : cube.maxY) / 16f;
-                    float cz = ((i & 4) == 0 ? cube.minZ : cube.maxZ) / 16f;
-                    pose.pose().transformPosition(cx, cy, cz, corner);
-                    box[0] = Math.min(box[0], corner.x());
-                    box[1] = Math.min(box[1], corner.y());
-                    box[2] = Math.min(box[2], corner.z());
-                    box[3] = Math.max(box[3], corner.x());
-                    box[4] = Math.max(box[4], corner.y());
-                    box[5] = Math.max(box[5], corner.z());
-                }
-                bounds.add(box);
-                volumes.add((cube.maxX - cube.minX) * (cube.maxY - cube.minY) * (cube.maxZ - cube.minZ));
-            });
+            for (ModelPart part : parts) {
+                part.visit(new PoseStack(), (pose, path, index, cube) -> {
+                    float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE,
+                            -Float.MAX_VALUE, -Float.MAX_VALUE};
+                    for (int i = 0; i < 8; i++) {
+                        float cx = ((i & 1) == 0 ? cube.minX : cube.maxX) / 16f;
+                        float cy = ((i & 2) == 0 ? cube.minY : cube.maxY) / 16f;
+                        float cz = ((i & 4) == 0 ? cube.minZ : cube.maxZ) / 16f;
+                        pose.pose().transformPosition(cx, cy, cz, corner);
+                        box[0] = Math.min(box[0], corner.x());
+                        box[1] = Math.min(box[1], corner.y());
+                        box[2] = Math.min(box[2], corner.z());
+                        box[3] = Math.max(box[3], corner.x());
+                        box[4] = Math.max(box[4], corner.y());
+                        box[5] = Math.max(box[5], corner.z());
+                    }
+                    bounds.add(box);
+                    volumes.add((cube.maxX - cube.minX) * (cube.maxY - cube.minY) * (cube.maxZ - cube.minZ));
+                });
+            }
         } finally {
-            part.loadPose(saved);
+            for (int i = 0; i < saved.size(); i++) {
+                all.get(i).loadPose(saved.get(i));
+            }
         }
-        float[] values = new float[volumes.size()];
-        for (int i = 0; i < values.length; i++) {
-            values[i] = volumes.get(i);
+        float[] box;
+        if (skull) {
+            float[] values = new float[volumes.size()];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = volumes.get(i);
+            }
+            int index = MarkerIcons.skull(values);
+            if (index < 0) {
+                return Optional.empty();
+            }
+            box = bounds.get(index);
+        } else {
+            if (bounds.isEmpty()) {
+                return Optional.empty();
+            }
+            box = new float[] {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE,
+                    -Float.MAX_VALUE};
+            for (float[] each : bounds) {
+                for (int i = 0; i < 3; i++) {
+                    box[i] = Math.min(box[i], each[i]);
+                    box[i + 3] = Math.max(box[i + 3], each[i + 3]);
+                }
+            }
         }
-        int skull = MarkerIcons.skull(values);
-        if (skull < 0) {
-            return Optional.empty();
-        }
-        float[] box = bounds.get(skull);
         float size = Math.max(box[3] - box[0], box[4] - box[1]);
         if (size <= 0) {
             return Optional.empty();
         }
-        return Optional.of(new Head(part, (box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2,
-                size));
+        return Optional.of(new Head(List.copyOf(parts), all, (box[0] + box[3]) / 2, (box[1] + box[4]) / 2,
+                (box[2] + box[5]) / 2, size));
     }
 }
