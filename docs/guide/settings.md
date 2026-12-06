@@ -14,7 +14,7 @@ Change the keys in the controls of the game.
 
 ## Settings
 
-Open the settings from the list of the mods, or with the button **Settings** of the map of the world. The file is `config/cartofold-client.toml`.
+Open the settings from the list of the mods, or with the button **Settings** of the map of the world. The screen has the buttons **Settings of the client** and **Settings of the server**. The file of the client is `config/cartofold-client.toml`.
 
 When you open a section of the settings with the keyboard, the focus goes to the button **Done**. Thus no tooltip covers the rows. Push Tab to go to the rows.
 

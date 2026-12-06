@@ -35,6 +35,8 @@
   "cartofold.configuration.title": "Paramètres de Cartofold",
   "cartofold.configuration.section.cartofold.client.toml": "Paramètres du client",
   "cartofold.configuration.section.cartofold.client.toml.title": "Cartofold : paramètres du client",
+  "cartofold.configuration.section.cartofold.server.toml": "Paramètres du serveur",
+  "cartofold.configuration.section.cartofold.server.toml.title": "Cartofold : paramètres du serveur",
   "cartofold.configuration.minimap.tooltip": "La mini-carte sur l'écran du jeu.",
   "cartofold.configuration.minimap.enabled.tooltip": "Afficher la mini-carte. La touche Y l'affiche et la masque aussi.",
   "cartofold.configuration.minimap.shape.tooltip": "La forme de la mini-carte.",

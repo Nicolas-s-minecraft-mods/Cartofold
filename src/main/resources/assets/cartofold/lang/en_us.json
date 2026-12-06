@@ -35,6 +35,8 @@
   "cartofold.configuration.title": "Cartofold settings",
   "cartofold.configuration.section.cartofold.client.toml": "Settings of the client",
   "cartofold.configuration.section.cartofold.client.toml.title": "Cartofold: settings of the client",
+  "cartofold.configuration.section.cartofold.server.toml": "Settings of the server",
+  "cartofold.configuration.section.cartofold.server.toml.title": "Cartofold: settings of the server",
   "cartofold.configuration.minimap.tooltip": "The minimap on the screen of the game.",
   "cartofold.configuration.minimap.enabled.tooltip": "Show the minimap. The key Y also shows and hides it.",
   "cartofold.configuration.minimap.shape.tooltip": "The shape of the minimap.",
