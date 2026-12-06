@@ -236,7 +236,7 @@ public final class CartofoldClientConfig {
                 + " do not show.").translation("cartofold.configuration.entities.hidden_kinds")
                 .defineListAllowEmpty("hiddenKinds", List.of(), () -> "", value -> value instanceof String);
         ENTITY_HEADS = builder.comment("Show the head of each mob and player, in place of a dot. A mob with no head in"
-                + " its model shows as a dot.").translation("cartofold.configuration.entities.heads")
+                + " its model shows a small front view of its model.").translation("cartofold.configuration.entities.heads")
                 .define("heads", true);
         ITEM_ICONS = builder.comment("Show the icon of each item on the ground, in place of a dot. The setting objects"
                 + " selects if the items show.").translation("cartofold.configuration.entities.item_icons")

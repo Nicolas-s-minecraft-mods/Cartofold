@@ -93,7 +93,7 @@ The section `entities` selects the loaded entities on the minimap, and its secti
 | `objects` | false | Show the items on the ground, the boats and the minecarts, in yellow. |
 | `height` | 24 | Show only the entities at most this number of blocks above or below you, from 0 to 512. 0 shows the entities at all heights. The two views use it. |
 | `hiddenKinds` | empty | The identifiers of the kinds of entities of the other mods that the maps do not show, for example `mymod:caravans`. The two views use it. |
-| `heads` | true | Show the head of each mob and player, in place of a dot. A mob with no head in its model shows as a dot. The two views use it. |
+| `heads` | true | Show the head of each mob and player, in place of a dot. A mob with no head in its model shows a small front view of its model. The two views use it. |
 | `itemIcons` | true | Show the icon of each item on the ground, in place of a dot. The setting `objects` selects if the items show. The two views use it. |
 | `headSize` | 8 | The size of the skull of a head on the minimap, in pixels of the window, from 4 to 64. The GUI scale does not change it. The section `worldMap` has its own `headSize` for the map of the world. |
 | `headKindOutline` | false | Give the outline of a head the color of the kind of the entity (for example red for a hostile mob), in place of black. The two views use it. |

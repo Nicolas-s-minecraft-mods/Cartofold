@@ -33,10 +33,11 @@ import org.joml.Matrix4f;
  * {@code entities.heads}, a mob or a player shows its head with a thin outline and no frame (see {@link MobHeads}). The
  * settings {@code entities.headSize} and {@code entities.worldMap.headSize} give the size of a head in pixels of the
  * window. The outline is black, or has the color of the kind with the setting {@code entities.headKindOutline}. A mob
- * with no head in its model shows as a dot. With the setting {@code entities.itemIcons}, an item on the ground shows the
- * icon of its item (see {@link ItemIcons}). At most {@link MarkerIcons#MAX_ICONS} entities show as icons: the nearest.
- * The settings of the client select the kinds for each view, and the server can stop each kind and show only the players of the same
- * team (see {@link ClientRules}). The client knows only the entities near the player, so the dots show only near the
+ * with no head in its model shows a small front view of its model. With the setting {@code entities.itemIcons}, an
+ * item on the ground shows the icon of its item (see {@link ItemIcons}). At most {@link MarkerIcons#MAX_ICONS} entities
+ * show as icons: the nearest. The settings of the client select the kinds for each view, and the server can stop each
+ * kind and show only the players of the same team (see {@link ClientRules}). The client knows only the entities near
+ * the player, so the dots show only near the
  * player.
  */
 public final class EntityMarkers {

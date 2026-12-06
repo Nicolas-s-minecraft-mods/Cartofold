@@ -179,7 +179,7 @@
   "cartofold.configuration.entities.height.tooltip": "Afficher seulement les entités à cette distance au plus au-dessus ou au-dessous de vous, en blocs. 0 affiche les entités à toutes les hauteurs.",
   "cartofold.configuration.entities.hidden_kinds": "Types des mods masqués",
   "cartofold.configuration.entities.heads": "Têtes des créatures",
-  "cartofold.configuration.entities.heads.tooltip": "Afficher la tête de chaque créature et de chaque joueur, à la place d'un point. Une créature sans tête dans son modèle s'affiche comme un point.",
+  "cartofold.configuration.entities.heads.tooltip": "Afficher la tête de chaque créature et de chaque joueur, à la place d'un point. Une créature sans tête dans son modèle affiche une petite vue de face de son modèle.",
   "cartofold.configuration.entities.item_icons": "Icônes des objets",
   "cartofold.configuration.entities.item_icons.tooltip": "Afficher l'icône de chaque objet au sol, à la place d'un point. Le réglage « Objets et véhicules » choisit si les objets s'affichent.",
   "cartofold.configuration.entities.head_size": "Taille des têtes",
