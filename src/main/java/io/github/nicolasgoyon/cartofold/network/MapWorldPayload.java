@@ -6,7 +6,7 @@ import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: the identifier of the world of the server. The client keeps a cache of the map for each world: a
@@ -17,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record MapWorldPayload(UUID world) implements CustomPacketPayload {
     public static final Type<MapWorldPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "map_world"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "map_world"));
 
     public static final StreamCodec<ByteBuf, MapWorldPayload> STREAM_CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC, MapWorldPayload::world, MapWorldPayload::new);

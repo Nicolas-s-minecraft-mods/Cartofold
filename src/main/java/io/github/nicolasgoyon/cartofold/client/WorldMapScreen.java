@@ -16,9 +16,11 @@ import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -26,7 +28,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -140,7 +142,7 @@ public final class WorldMapScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (player == null) {
             onClose();
@@ -153,15 +155,13 @@ public final class WorldMapScreen extends Screen {
         // A far view asks only for the regions near its center: the tiles of the disk show the other regions.
         ExplorationRequests.view(this, key, projection.regionsNearCenter(ExplorationRequestPayload.MAX_REGIONS));
         graphics.fill(0, 0, width, height, BACKGROUND);
-        graphics.flush();
         MapLabels labels = new MapLabels(LayerRenderer.markerAt(dimension, projection, MapViewKind.WORLD_MAP,
                 layer -> true, mouseX, mouseY).map(LayerRenderer.Hit::key).orElse(null),
                 selected == null ? Set.of() : Set.of(selected));
         MapView.render(graphics, key, projection, MapViewKind.WORLD_MAP, layer -> true, labels);
         if (state.showsEntities()) {
+            // The waypoints, the names and the arrow draw after the heads and the item icons: they are in front.
             EntityMarkers.render(graphics, dimension, projection, MapViewKind.WORLD_MAP, partialTick, labels);
-            // The waypoints, the names and the arrow are in front of the heads and of the item icons.
-            MapShapes.clearDepth(graphics);
         }
         if (CartofoldClientConfig.WORLD_MAP_WAYPOINTS.get()) {
             WaypointMarkers.renderWorldMap(graphics, dimension, projection,
@@ -180,40 +180,43 @@ public final class WorldMapScreen extends Screen {
                         WIDEST_COORDINATE)),
                 Component.translatable("cartofold.worldmap.hint").getString(), font.lineHeight, font::width);
         double[] block = projection.toBlock(mouseX, mouseY);
-        graphics.drawString(font, Component.translatable("cartofold.worldmap.coordinates",
+        graphics.text(font, Component.translatable("cartofold.worldmap.coordinates",
                 (int) Math.floor(block[0]), (int) Math.floor(block[1])), footer.coordinatesX(),
                 footer.coordinatesY(), TEXT);
         // On a narrow screen, the buttons take the top: the title shows only between them.
         int free = width - SETTINGS_WIDTH * 2 - 10 - (6 + SLICE_WIDTH + 4 + SHARE_WIDTH) - 8;
         if (font.width(title) <= free) {
-            graphics.drawCenteredString(font, title, (6 + SLICE_WIDTH + 4 + SHARE_WIDTH + width - SETTINGS_WIDTH * 2
+            graphics.centeredText(font, title, (6 + SLICE_WIDTH + 4 + SHARE_WIDTH + width - SETTINGS_WIDTH * 2
                     - 10) / 2, 6, TEXT);
         }
         for (FooterLayout.Line line : footer.hint()) {
-            graphics.drawString(font, line.text(), line.x(), line.y(), HINT);
+            graphics.text(font, line.text(), line.x(), line.y(), HINT);
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (getChildAt(mouseX, mouseY).isEmpty()) {
-            graphics.renderComponentTooltip(font, LayerRenderer.tooltipAt(dimension, projection,
+            graphics.setComponentTooltipForNextFrame(font, LayerRenderer.tooltipAt(dimension, projection,
                     MapViewKind.WORLD_MAP, layer -> true, mouseX, mouseY), mouseX, mouseY);
         }
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // The map covers the whole screen.
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             Optional<LayerRenderer.Hit> hit = LayerRenderer.clickableMarkerAt(dimension, projection(),
                     MapViewKind.WORLD_MAP, layer -> true, mouseX, mouseY);
             if (hit.isPresent()) {
-                PacketDistributor.sendToServer(new MarkerClickPayload(hit.get().layer(), hit.get().marker().id()));
+                ClientPacketDistributor.sendToServer(new MarkerClickPayload(hit.get().layer(), hit.get().marker().id()));
                 return true;
             }
             dragging = true;
@@ -238,20 +241,20 @@ public final class WorldMapScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             dragging = false;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dragging) {
             state.drag(dragX, dragY);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
@@ -261,7 +264,8 @@ public final class WorldMapScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         double step = Math.min(width, height) * KEY_MOVE;
         switch (keyCode) {
             case GLFW.GLFW_KEY_LEFT -> state.drag(step, 0);
@@ -278,11 +282,11 @@ public final class WorldMapScreen extends Screen {
                 }
             }
             default -> {
-                if (CartofoldClient.OPEN_MAP.matches(keyCode, scanCode)) {
+                if (CartofoldClient.OPEN_MAP.matches(event)) {
                     onClose();
                     return true;
                 }
-                return super.keyPressed(keyCode, scanCode, modifiers);
+                return super.keyPressed(event);
             }
         }
         return true;

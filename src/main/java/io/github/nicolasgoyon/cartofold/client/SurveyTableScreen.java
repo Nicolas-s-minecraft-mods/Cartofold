@@ -18,13 +18,14 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.CartographyTableScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.CartographyTableMenu;
 import net.minecraft.world.inventory.Slot;
@@ -52,11 +53,10 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
  */
 @EventBusSubscriber(modid = Cartofold.MOD_ID, value = Dist.CLIENT)
 public final class SurveyTableScreen extends CartographyTableScreen {
-    private static final ResourceLocation MAP_BACKGROUND =
-            ResourceLocation.withDefaultNamespace("textures/map/map_background.png");
-    private static final ResourceLocation ERROR = sprite("error");
-    private static final ResourceLocation LOCKED = sprite("locked");
-    private static final int FULL_LIGHT = 15728880;
+    private static final Identifier MAP_BACKGROUND =
+            Identifier.withDefaultNamespace("textures/map/map_background.png");
+    private static final Identifier ERROR = sprite("error");
+    private static final Identifier LOCKED = sprite("locked");
     /** The id of the texture of the preview of a move: no survey map has a negative id. */
     private static final int PREVIEW_ID = -1;
 
@@ -112,8 +112,8 @@ public final class SurveyTableScreen extends CartographyTableScreen {
         super(menu, playerInventory, title);
     }
 
-    private static ResourceLocation sprite(String name) {
-        return ResourceLocation.withDefaultNamespace("container/cartography_table/" + name);
+    private static Identifier sprite(String name) {
+        return Identifier.withDefaultNamespace("container/cartography_table/" + name);
     }
 
     /** Puts this screen in place of the vanilla screen of the table. */
@@ -218,29 +218,30 @@ public final class SurveyTableScreen extends CartographyTableScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (survey != hasSurveyMap()) {
             rebuildWidgets();
         }
         if (survey) {
             updateButtons();
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (survey && menu.getCarried().isEmpty()) {
             for (int i = 0; i < costItems.size(); i++) {
                 int x = leftPos + costX + i * 18;
                 int y = topPos + COST_Y;
                 if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
-                    graphics.renderTooltip(font, costItems.get(i), mouseX, mouseY);
+                    graphics.setTooltipForNextFrame(font, costItems.get(i), mouseX, mouseY);
                 }
             }
         }
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // The panel of a survey map covers the vanilla background.
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         if (!survey) {
-            super.renderBg(graphics, partialTick, mouseX, mouseY);
             return;
         }
         int left = leftPos;
@@ -259,7 +260,7 @@ public final class SurveyTableScreen extends CartographyTableScreen {
         // The compass between the buttons of the moves.
         int column = CELL_WIDTH + CELL_GAP;
         int row = CELL_HEIGHT + CELL_GAP;
-        graphics.renderItem(new ItemStack(Items.COMPASS), left + CELL_X + column + (CELL_WIDTH - 16) / 2,
+        graphics.item(new ItemStack(Items.COMPASS), left + CELL_X + column + (CELL_WIDTH - 16) / 2,
                 top + CELL_Y + row);
         for (ActionButton action : buttons) {
             if (action.id() == selected) {
@@ -296,10 +297,11 @@ public final class SurveyTableScreen extends CartographyTableScreen {
     }
 
     /** Draws the result on the paper of a map. */
-    private void renderPreview(GuiGraphics graphics, SurveyTableOutcome outcome, @Nullable SurveyMapPayload map,
+    private void renderPreview(GuiGraphicsExtractor graphics, SurveyTableOutcome outcome, @Nullable SurveyMapPayload map,
             int x, int y) {
         int paper = MAP_SIZE + MAP_BORDER * 2;
-        graphics.blit(MAP_BACKGROUND, x - MAP_BORDER, y - MAP_BORDER, paper, paper, 0, 0, 64, 64, 64, 64);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, MAP_BACKGROUND, x - MAP_BORDER, y - MAP_BORDER, 0, 0, paper,
+                paper, 64, 64, 64, 64);
         if (map == null) {
             return;
         }
@@ -313,24 +315,23 @@ public final class SurveyTableScreen extends CartographyTableScreen {
             float pz = y + zoomed.pixelZ(old.blockZ(0)) * scale;
             drawMap(graphics, map, px, pz, scale / 2);
             int side = MAP_SIZE / 2;
-            front(graphics, () -> outline(graphics, Math.round(px) - 1, Math.round(pz) - 1, side + 2, side + 2,
-                    0x80000000));
+            outline(graphics, Math.round(px) - 1, Math.round(pz) - 1, side + 2, side + 2, 0x80000000);
         } else if (action != null && action.direction() != MapMoves.NONE) {
             drawMap(graphics, moved(map, action.direction()), x, y, scale);
         } else {
             drawMap(graphics, map, x, y, scale);
         }
-        front(graphics, () -> {
-            switch (outcome) {
-                case LOCK -> graphics.blitSprite(LOCKED, x + MAP_SIZE - 12, y + MAP_SIZE - 16, 10, 14);
-                case COPY -> graphics.drawString(font, "×2", x + MAP_SIZE - font.width("×2") - 2,
-                        y + MAP_SIZE - 10, LIGHT);
-                case LOCKED, MAX_SCALE, WRONG_INPUT -> graphics.blitSprite(ERROR, x + (MAP_SIZE - 28) / 2,
-                        y + (MAP_SIZE - 21) / 2, 28, 21);
-                default -> {
-                }
+        // The screen draws in the order of the draws: these draws are above the map.
+        switch (outcome) {
+            case LOCK -> graphics.blitSprite(RenderPipelines.GUI_TEXTURED, LOCKED, x + MAP_SIZE - 12,
+                    y + MAP_SIZE - 16, 10, 14);
+            case COPY -> graphics.text(font, "×2", x + MAP_SIZE - font.width("×2") - 2,
+                    y + MAP_SIZE - 10, LIGHT);
+            case LOCKED, MAX_SCALE, WRONG_INPUT -> graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ERROR,
+                    x + (MAP_SIZE - 28) / 2, y + (MAP_SIZE - 21) / 2, 28, 21);
+            default -> {
             }
-        });
+        }
     }
 
     /** The data of the map after a move: the same pixels, moved, with no marker. */
@@ -348,7 +349,7 @@ public final class SurveyTableScreen extends CartographyTableScreen {
     }
 
     /** Draws the cost: the item that the table uses. With no result, the items that the table accepts. */
-    private void renderCost(GuiGraphics graphics, SurveyTableOutcome outcome, int left, int top) {
+    private void renderCost(GuiGraphicsExtractor graphics, SurveyTableOutcome outcome, int left, int top) {
         costItems.clear();
         String label;
         if (outcome.hasResult()) {
@@ -369,56 +370,47 @@ public final class SurveyTableScreen extends CartographyTableScreen {
         int nameWidth = Math.min(font.width(name), PANEL_WIDTH - font.width(text) - 4 - costItems.size() * 18);
         int width = font.width(text) + 4 + costItems.size() * 18 + nameWidth;
         int x = PANEL_LEFT + (PANEL_WIDTH - width) / 2;
-        graphics.drawString(font, text, left + x, top + COST_Y + 4, TEXT, false);
+        graphics.text(font, text, left + x, top + COST_Y + 4, TEXT, false);
         costX = x + font.width(text) + 4;
         for (int i = 0; i < costItems.size(); i++) {
-            graphics.renderItem(costItems.get(i), left + costX + i * 18, top + COST_Y);
+            graphics.item(costItems.get(i), left + costX + i * 18, top + COST_Y);
         }
         if (costItems.size() == 1) {
             fitted(graphics, name, left + costX + 18, top + COST_Y + 4, nameWidth, TEXT);
         }
     }
 
-    private static void drawMap(GuiGraphics graphics, SurveyMapPayload map, float x, float y, float scale) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 1.0f);
-        graphics.pose().scale(scale, scale, 1.0f);
-        SurveyMapRenderer.render(graphics.pose(), graphics.bufferSource(), map, FULL_LIGHT, false);
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
-    /** Draws above the map. */
-    private static void front(GuiGraphics graphics, Runnable draw) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0f, 0.0f, 2.0f);
-        draw.run();
-        graphics.pose().popPose();
+    private static void drawMap(GuiGraphicsExtractor graphics, SurveyMapPayload map, float x, float y, float scale) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale, scale);
+        SurveyMapRenderer.render(graphics, map);
+        graphics.pose().popMatrix();
     }
 
     /** Draws a text in the middle of a width, smaller if the text is wider. */
-    private void centered(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
+    private void centered(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
         int textWidth = Math.min(font.width(text), width);
         fitted(graphics, text, x + (width - textWidth) / 2, y, width, color);
     }
 
     /** Draws a text, smaller if the text is wider than a width. */
-    private void fitted(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
+    private void fitted(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
         int textWidth = font.width(text);
         if (textWidth <= width) {
-            graphics.drawString(font, text, x, y, color, false);
+            graphics.text(font, text, x, y, color, false);
             return;
         }
         float scale = width / (float) textWidth;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y + font.lineHeight * (1 - scale) / 2, 0.0f);
-        graphics.pose().scale(scale, scale, 1.0f);
-        graphics.drawString(font, text, 0, 0, color, false);
-        graphics.pose().popPose();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y + font.lineHeight * (1 - scale) / 2);
+        graphics.pose().scale(scale, scale);
+        graphics.text(font, text, 0, 0, color, false);
+        graphics.pose().popMatrix();
     }
 
     /** A raised panel, as the background of the vanilla screens. */
-    private static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
+    private static void panel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         graphics.fill(x + 1, y, x + width - 1, y + height, 0xFF000000);
         graphics.fill(x, y + 1, x + width, y + height - 1, 0xFF000000);
         graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, FILL);
@@ -429,7 +421,7 @@ public final class SurveyTableScreen extends CartographyTableScreen {
     }
 
     /** A sunken box, as a slot. */
-    private static void sunken(GuiGraphics graphics, int x, int y, int width, int height) {
+    private static void sunken(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, SLOT);
         graphics.fill(x, y, x + width - 1, y + 1, DARK);
         graphics.fill(x, y, x + 1, y + height - 1, DARK);
@@ -437,7 +429,7 @@ public final class SurveyTableScreen extends CartographyTableScreen {
         graphics.fill(x + width - 1, y + 1, x + width, y + height, LIGHT);
     }
 
-    private static void outline(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         graphics.fill(x, y, x + width, y + 1, color);
         graphics.fill(x, y + height - 1, x + width, y + height, color);
         graphics.fill(x, y + 1, x + 1, y + height - 1, color);

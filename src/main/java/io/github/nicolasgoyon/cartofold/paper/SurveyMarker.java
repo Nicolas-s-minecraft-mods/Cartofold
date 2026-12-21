@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * A marker of a block on a survey map, as a banner on a vanilla map.
@@ -15,12 +15,12 @@ import net.minecraft.resources.ResourceLocation;
  * @param name   the name under the icon, or an empty text
  * @param source the source of the marker (see {@link io.github.nicolasgoyon.cartofold.api.PaperMarkerSource})
  */
-public record SurveyMarker(String key, BlockPos pos, ResourceLocation type, String name, ResourceLocation source) {
+public record SurveyMarker(String key, BlockPos pos, Identifier type, String name, Identifier source) {
     public static final StreamCodec<ByteBuf, SurveyMarker> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, SurveyMarker::key,
             BlockPos.STREAM_CODEC, SurveyMarker::pos,
-            ResourceLocation.STREAM_CODEC, SurveyMarker::type,
+            Identifier.STREAM_CODEC, SurveyMarker::type,
             ByteBufCodecs.STRING_UTF8, SurveyMarker::name,
-            ResourceLocation.STREAM_CODEC, SurveyMarker::source,
+            Identifier.STREAM_CODEC, SurveyMarker::source,
             SurveyMarker::new);
 }

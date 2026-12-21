@@ -16,8 +16,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 /**
@@ -29,7 +29,7 @@ public final class SurveyMapPayload implements CustomPacketPayload {
     private static final int PIXELS = 128 * 128;
 
     public static final Type<SurveyMapPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "survey_map"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "survey_map"));
 
     private static final StreamCodec<ByteBuf, List<SurveyMarker>> MARKERS_CODEC =
             SurveyMarker.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MARKERS));

@@ -5,7 +5,7 @@ import io.github.nicolasgoyon.cartofold.view.MinimapLayout;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
 import java.util.Optional;
 import javax.annotation.Nullable;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -30,7 +30,7 @@ public final class WaypointMarkers {
      *
      * @param round true for a round minimap
      */
-    public static void renderMinimap(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
+    public static void renderMinimap(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
             boolean round) {
         double limit = projection.width() / 2 - CartofoldClientConfig.markerSizes().nameOffset();
         for (Waypoint waypoint : ClientWaypoints.get().in(dimension)) {
@@ -49,7 +49,7 @@ public final class WaypointMarkers {
      * @param mouseX the X of the mouse: the waypoint under the mouse always shows its name
      * @param mouseY the Y of the mouse
      */
-    public static void renderWorldMap(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
+    public static void renderWorldMap(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
             @Nullable MapLabels labels, double mouseX, double mouseY) {
         for (Waypoint waypoint : ClientWaypoints.get().in(dimension)) {
             double[] point = projection.toScreen(waypoint.pos().getX() + 0.5, waypoint.pos().getZ() + 0.5);

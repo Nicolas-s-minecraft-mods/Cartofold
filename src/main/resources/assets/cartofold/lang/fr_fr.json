@@ -1,6 +1,6 @@
 {
   "fml.menu.mods.info.description.cartofold": "Un seul moteur de carte pour la mini-carte, la carte du monde, les cartes papier et les cartes des autres mods.",
-  "key.categories.cartofold": "Cartofold",
+  "key.category.cartofold.maps": "Cartofold",
   "key.cartofold.toggle_minimap": "Afficher ou masquer la mini-carte",
   "key.cartofold.zoom_in": "Zoomer la mini-carte",
   "key.cartofold.zoom_out": "Dézoomer la mini-carte",

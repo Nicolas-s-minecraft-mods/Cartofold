@@ -17,25 +17,20 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
 /** In-game tests for the layers of the other mods (see {@link LayerService}). */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class LayerGameTests {
-    private static final ResourceLocation LAYER = ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "test");
+    private static final Identifier LAYER = Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "test");
 
     private LayerGameTests() {
     }
@@ -57,7 +52,7 @@ public final class LayerGameTests {
     }
 
     /** The content of a layer stays the same after the network codec. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void layerContentGoesThroughTheNetwork(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LayerContent content = content(level);
@@ -72,7 +67,7 @@ public final class LayerGameTests {
     }
 
     /** A click on a clickable marker of a layer of the player posts an event. Other clicks post nothing. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void clickOnAMarkerPostsAnEvent(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LayerService service = LayerService.get().orElseThrow();
@@ -97,12 +92,12 @@ public final class LayerGameTests {
     }
 
     /** A layer for all the players does not replace or remove the layer of one player with the same identifier. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void layerForAllKeepsTheLayerOfAPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LayerService service = LayerService.get().orElseThrow();
         ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_own_layer"));
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("cartofold_test", "shared");
+        Identifier id = Identifier.fromNamespaceAndPath("cartofold_test", "shared");
         LayerContent own = new LayerContent(LayerInfo.of(id, Component.literal("Own"), 0, false), List.of(),
                 List.of(), List.of());
         LayerContent forAll = new LayerContent(LayerInfo.of(id, Component.literal("All"), 0, false), List.of(),

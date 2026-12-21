@@ -8,7 +8,7 @@ import java.util.List;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: all the waypoints of the player. The server sends them when the player joins, and after each
@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record WaypointsPayload(List<Waypoint> waypoints) implements CustomPacketPayload {
     public static final Type<WaypointsPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "waypoints"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "waypoints"));
 
     public static final StreamCodec<ByteBuf, WaypointsPayload> STREAM_CODEC = StreamCodec.composite(
             Waypoint.STREAM_CODEC.apply(ByteBufCodecs.list(Waypoints.MAX_WAYPOINTS)), WaypointsPayload::waypoints,

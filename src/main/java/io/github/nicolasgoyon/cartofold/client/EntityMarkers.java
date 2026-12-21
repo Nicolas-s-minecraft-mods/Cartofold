@@ -1,8 +1,5 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.api.client.EntityMarkerKinds;
 import io.github.nicolasgoyon.cartofold.view.EntityKind;
@@ -14,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
@@ -25,7 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
 
 /**
  * Draws the loaded entities on the minimap and on the map of the world: a dot with the color of the kind of the entity
@@ -75,7 +72,7 @@ public final class EntityMarkers {
      *
      * @param labels the names of the markers: the players add their names to it, or null to show no name
      */
-    public static void render(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
+    public static void render(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
             MapViewKind view, float partialTick, @Nullable MapLabels labels) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -122,8 +119,8 @@ public final class EntityMarkers {
                     entity.distanceToSqr(player)));
         }
         MarkerIcons.Icon[] icons = iconsOf(entities, heads, items);
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
+        Matrix3x2f matrix = new Matrix3x2f(graphics.pose());
+        GuiMesh mesh = GuiMesh.colored(graphics);
         for (int i = 0; i < entities.size(); i++) {
             Shown entry = entities.get(i);
             float factor = entry.kind() == EntityKind.PLAYERS ? PLAYER : 1;
@@ -133,8 +130,8 @@ public final class EntityMarkers {
             if (icons[i] == MarkerIcons.Icon.NONE) {
                 size = half * factor;
                 // A dot is filled with the color of its kind, with a black outline.
-                MapShapes.rectangle(buffer, matrix, x - size - 1, y - size - 1, x + size + 1, y + size + 1, OUTLINE);
-                MapShapes.rectangle(buffer, matrix, x - size, y - size, x + size, y + size,
+                MapShapes.rectangle(mesh, matrix, x - size - 1, y - size - 1, x + size + 1, y + size + 1, OUTLINE);
+                MapShapes.rectangle(mesh, matrix, x - size, y - size, x + size, y + size,
                         0xFF000000 | entry.color());
             } else {
                 // A head and an item icon have no frame: their outline follows their shape (see MobHeads, ItemIcons).
@@ -146,17 +143,16 @@ public final class EntityMarkers {
                         false);
             }
         }
-        MapShapes.draw(buffer);
+        mesh.submit();
         if (heads || items) {
             drawIcons(graphics, entities, icons, headSide, MarkerIcons.outlineOffsets(guiScale));
         }
     }
 
     /** Draws the heads with their outlines, then the icons of the items with their outlines. */
-    private static void drawIcons(GuiGraphics graphics, List<Shown> entities, MarkerIcons.Icon[] icons,
+    private static void drawIcons(GuiGraphicsExtractor graphics, List<Shown> entities, MarkerIcons.Icon[] icons,
             float headSide, float[][] offsets) {
         boolean kindOutline = CartofoldClientConfig.HEAD_KIND_OUTLINE.get();
-        boolean depthTest = MobHeads.begin(graphics);
         for (int i = 0; i < entities.size(); i++) {
             Shown entry = entities.get(i);
             if (icons[i] == MarkerIcons.Icon.HEAD) {
@@ -165,19 +161,12 @@ public final class EntityMarkers {
                 MobHeads.draw(graphics, entry.entity(), entry.x(), entry.y(), headSide * factor, offsets, outline);
             }
         }
-        MobHeads.end(graphics, depthTest);
-        boolean drawn = false;
         for (int i = 0; i < entities.size(); i++) {
             Shown entry = entities.get(i);
             if (icons[i] == MarkerIcons.Icon.ITEM && entry.entity() instanceof ItemEntity item) {
                 int outline = kindOutline ? 0xFF000000 | entry.color() : OUTLINE;
                 ItemIcons.draw(graphics, item.getItem(), entry.x(), entry.y(), headSide, offsets, outline);
-                drawn = true;
             }
-        }
-        // The draw of the items stops the depth test, and the mask of the round minimap needs it.
-        if (drawn && depthTest) {
-            RenderSystem.enableDepthTest();
         }
     }
 

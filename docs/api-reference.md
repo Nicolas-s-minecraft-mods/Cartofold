@@ -15,11 +15,11 @@ Static methods. Call them on the server thread, after the start of the server. W
 | Method | Description |
 | --- | --- |
 | `setForAll(LayerContent content)` | Sets a layer for all the players. The players that join later get it. |
-| `updateForAll(ResourceLocation layer, LayerUpdate update)` | Changes some elements of a layer of `setForAll`. A player with a layer of its own with this identifier does not get the change. |
-| `removeForAll(ResourceLocation layer)` | Removes a layer of `setForAll`. |
+| `updateForAll(Identifier layer, LayerUpdate update)` | Changes some elements of a layer of `setForAll`. A player with a layer of its own with this identifier does not get the change. |
+| `removeForAll(Identifier layer)` | Removes a layer of `setForAll`. |
 | `set(ServerPlayer player, LayerContent content)` | Sets a layer for one player, until the player leaves. It replaces a layer for all the players with the same identifier, for this player. |
-| `update(ServerPlayer player, ResourceLocation layer, LayerUpdate update)` | Changes some elements of a layer of a player. |
-| `remove(ServerPlayer player, ResourceLocation layer)` | Removes a layer of a player. |
+| `update(ServerPlayer player, Identifier layer, LayerUpdate update)` | Changes some elements of a layer of a player. |
+| `remove(ServerPlayer player, Identifier layer)` | Removes a layer of a player. |
 
 A change of a layer that does not exist does nothing. A change that goes over the limits throws `IllegalArgumentException`.
 
@@ -29,7 +29,7 @@ The description of a layer. A record.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `ResourceLocation` | The identifier, in the namespace of the mod. |
+| `id` | `Identifier` | The identifier, in the namespace of the mod. |
 | `name` | `Component` | The name in the settings of the player. |
 | `order` | `int` | A layer with a higher order draws above the others. |
 | `views` | `Set<MapViewKind>` | The kinds of views that show the layer. |
@@ -119,7 +119,7 @@ A marker at a position. A record.
 | `dimension` | `ResourceKey<Level>` | The dimension of the position. |
 | `pos` | `BlockPos` | The position. |
 | `color` | `int` | The color, in RGB: the diamond of a marker with no icon, or a tinted icon. |
-| `icon` | `Optional<ResourceLocation>` | The texture of a square icon, or empty for a diamond. |
+| `icon` | `Optional<Identifier>` | The texture of a square icon, or empty for a diamond. |
 | `name` | `Component` | The name under the marker. An empty text shows no name. |
 | `tooltipLines` | `List<Component>` | The lines under the mouse, 16 at most. With no line, the marker has no tooltip. |
 | `clickable` | `boolean` | True to post `MarkerClickEvent` on the server after a click. |
@@ -147,7 +147,7 @@ Cartofold posts this event on `NeoForge.EVENT_BUS`, on the server thread. It com
 | Method | Type |
 | --- | --- |
 | `getPlayer()` | `ServerPlayer` |
-| `getLayer()` | `ResourceLocation` |
+| `getLayer()` | `Identifier` |
 | `getMarker()` | `MapMarker` |
 
 ## Survey maps
@@ -166,7 +166,7 @@ A kind of block that marks the survey maps. A record.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `ResourceLocation` | The identifier of the source. |
+| `id` | `Identifier` | The identifier of the source. |
 | `blocks` | `Predicate<BlockState>` | The blocks of the source. |
 | `marker` | `MarkerFunction` | Gives the marker of a block, or empty when the block marks nothing now. |
 
@@ -207,16 +207,16 @@ new MapFrame(int x, int y, int width, int height)
 
 | Method | Description |
 | --- | --- |
-| `layers(Predicate<ResourceLocation> filter)` | Shows only the layers that the filter accepts. |
+| `layers(Predicate<Identifier> filter)` | Shows only the layers that the filter accepts. |
 | `showPlayer(boolean show)` | Shows the arrow of the player. On by default. |
 | `showWaypoints(boolean show)` | Shows the waypoints. On by default. |
 | `backgroundColor(int color)` | The color where the map has no chunk, in ARGB. |
 | `background(Consumer<LayerRenderContext> renderer)` | Draws below the chunks and the layers. |
 | `allChunks(boolean all)` | Shows the chunks of all the players. The server accepts it from an operator (permission level 2). |
-| `select(ResourceLocation layer, String marker)` | Shows a marker as selected, and only this marker. |
-| `addSelection(ResourceLocation layer, String marker)` | Adds a marker to the selection. |
-| `removeSelection(ResourceLocation layer, String marker)` | Removes a marker from the selection. |
-| `isSelected(ResourceLocation layer, String marker)` | Tells if a marker is selected. |
+| `select(Identifier layer, String marker)` | Shows a marker as selected, and only this marker. |
+| `addSelection(Identifier layer, String marker)` | Adds a marker to the selection. |
+| `removeSelection(Identifier layer, String marker)` | Removes a marker from the selection. |
+| `isSelected(Identifier layer, String marker)` | Tells if a marker is selected. |
 | `clearSelection()` | Shows no marker as selected. |
 
 **Input**
@@ -224,8 +224,8 @@ new MapFrame(int x, int y, int width, int height)
 | Method | Description |
 | --- | --- |
 | `interactive(boolean interactive)` | Allows the moves, the zoom and the clicks. On by default. |
-| `onMarkerClick(MarkerClickListener listener)` | Gets `(ResourceLocation layer, String marker)` after a click on a marker, on the client. |
-| `handleMarkerClick(MarkerClickHandler handler)` | Gets `(ResourceLocation layer, String marker)` after a click on a marker, on the client. Return true to keep the click from the server. |
+| `onMarkerClick(MarkerClickListener listener)` | Gets `(Identifier layer, String marker)` after a click on a marker, on the client. |
+| `handleMarkerClick(MarkerClickHandler handler)` | Gets `(Identifier layer, String marker)` after a click on a marker, on the client. Return true to keep the click from the server. |
 | `onEmptyClick(Runnable listener)` | Gets the clicks that hit no marker. |
 | `onViewChange(Consumer<MapFrame.View> listener)` | Gets the view after a move or a zoom of the player. |
 | Keys | With the focus (a click on the frame, or Tab), the arrow keys move the view, and `+` and `-` zoom. |
@@ -248,7 +248,7 @@ Opens the map of the world at a position.
 | `CartofoldWorldMap.at(ResourceKey<Level> dimension, double blockX, double blockZ)` | Starts a request. |
 | `scale(double value)` | The scale. By default, the scale of the last map. |
 | `parent(Screen screen)` | The screen to show when the map closes. |
-| `select(ResourceLocation layer, String marker)` | Shows a marker as selected. |
+| `select(Identifier layer, String marker)` | Shows a marker as selected. |
 | `open()` | Shows the map. |
 
 ### `CartofoldClientLayers`
@@ -260,11 +260,11 @@ Opens the map of the world at a position.
 | Method | Description |
 | --- | --- |
 | `register(Kind kind)` | Adds a kind of entities of a mod. A kind with the same identifier replaces it. |
-| `unregister(ResourceLocation id)` | Removes a kind. |
+| `unregister(Identifier id)` | Removes a kind. |
 | `kinds()` | The kinds, in the order of their registration. |
 | `of(Entity entity)` | The first kind that has the entity, or empty. |
 
-`Kind(ResourceLocation id, Component name, int color, Predicate<Entity> entities)`: the color is in RGB. The entity keeps the rules of its kind of Cartofold. The setting `entities.hiddenKinds` of the player hides a kind.
+`Kind(Identifier id, Component name, int color, Predicate<Entity> entities)`: the color is in RGB. The entity keeps the rules of its kind of Cartofold. The setting `entities.hiddenKinds` of the player hides a kind.
 
 ### `MapLayerRenderer`
 
@@ -275,7 +275,7 @@ Opens the map of the world at a position.
 
 ### `LayerRenderContext`
 
-A record: `GuiGraphics graphics`, `MapProjection projection`, `ResourceKey<Level> dimension`, `MapViewKind kind`.
+A record: `GuiGraphicsExtractor graphics`, `MapProjection projection`, `ResourceKey<Level> dimension`, `MapViewKind kind`.
 
 ### `MapProjection`
 

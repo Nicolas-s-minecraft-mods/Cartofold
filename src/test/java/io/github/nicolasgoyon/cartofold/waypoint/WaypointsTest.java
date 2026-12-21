@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 class WaypointsTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
 
     private static Waypoint waypoint(String name, boolean death) {
         return new Waypoint(UUID.randomUUID(), name, 0x123456, OVERWORLD, new BlockPos(1, 64, -3), death);

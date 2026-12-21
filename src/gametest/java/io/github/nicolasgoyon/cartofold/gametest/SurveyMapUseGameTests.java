@@ -1,6 +1,5 @@
 package io.github.nicolasgoyon.cartofold.gametest;
 
-import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.api.PaperMapMarkers;
 import io.github.nicolasgoyon.cartofold.api.PaperMarkerSource;
 import io.github.nicolasgoyon.cartofold.paper.CartofoldMapDecorations;
@@ -9,10 +8,9 @@ import io.github.nicolasgoyon.cartofold.paper.SurveyMapItem;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -21,12 +19,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests for the use of a survey map on the blocks of a source. */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class SurveyMapUseGameTests {
     private static final BlockPos BLOCK = new BlockPos(1, 1, 1);
 
@@ -34,9 +28,9 @@ public final class SurveyMapUseGameTests {
     }
 
     /** A survey map marks a block that opens a screen: the block does not get the use. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void surveyMapMarksABlockWithAUseAction(GameTestHelper helper) {
-        PaperMapMarkers.register(PaperMarkerSource.of(ResourceLocation.fromNamespaceAndPath("cartofold_test", "table"),
+        PaperMapMarkers.register(PaperMarkerSource.of(Identifier.fromNamespaceAndPath("cartofold_test", "table"),
                 state -> state.is(Blocks.CRAFTING_TABLE), CartofoldMapDecorations.WAYPOINT,
                 (level, pos) -> Optional.of(Component.literal("Table"))));
         ServerLevel level = helper.getLevel();

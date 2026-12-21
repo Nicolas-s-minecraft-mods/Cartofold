@@ -4,17 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * The data of a survey map, on the server: its place, its scale, its pixels and its markers. The storage of the
@@ -86,19 +85,21 @@ public final class SurveyMapData extends SavedData {
     /** The data of a map, or null if the map does not exist. */
     @Nullable
     public static SurveyMapData get(MinecraftServer server, SurveyMapId id) {
-        return server.overworld().getDataStorage().get(factory(), id.key());
+        return server.overworld().getDataStorage().get(type(id));
     }
 
     /** Saves the data of a new map, and gives its id. */
     public static SurveyMapId create(MinecraftServer server, SurveyMapData data) {
         SurveyMapId id = SurveyMapCounter.get(server).next();
-        server.overworld().getDataStorage().set(id.key(), data);
+        server.overworld().getDataStorage().set(type(id), data);
         data.setDirty();
         return id;
     }
 
-    static SavedData.Factory<SurveyMapData> factory() {
-        return new SavedData.Factory<>(() -> around(Level.OVERWORLD, 0, 0, 0), SurveyMapData::load, null);
+    /** The type of the data of a map in the storage of the Overworld. */
+    static SavedDataType<SurveyMapData> type(SurveyMapId id) {
+        return new SavedDataType<>(id.key(), () -> around(Level.OVERWORLD, 0, 0, 0),
+                CompoundTag.CODEC.xmap(SurveyMapData::load, SurveyMapData::save));
     }
 
     public ResourceKey<Level> dimension() {
@@ -209,9 +210,9 @@ public final class SurveyMapData extends SavedData {
         setDirty();
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.putString("Dimension", dimension.location().toString());
+    private CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Dimension", dimension.identifier().toString());
         tag.putInt("CenterX", centerX);
         tag.putInt("CenterZ", centerZ);
         tag.putInt("Scale", scale);
@@ -231,21 +232,22 @@ public final class SurveyMapData extends SavedData {
         return tag;
     }
 
-    private static SurveyMapData load(CompoundTag tag, HolderLookup.Provider registries) {
-        ResourceLocation dimension = ResourceLocation.tryParse(tag.getString("Dimension"));
-        byte[] colors = tag.getByteArray("Colors");
+    private static SurveyMapData load(CompoundTag tag) {
+        Identifier dimension = Identifier.tryParse(tag.getStringOr("Dimension", ""));
+        byte[] colors = tag.getByteArray("Colors").orElse(new byte[0]);
         SurveyMapData data = new SurveyMapData(
-                ResourceKey.create(Registries.DIMENSION, dimension == null ? Level.OVERWORLD.location() : dimension),
-                tag.getInt("CenterX"), tag.getInt("CenterZ"), tag.getInt("Scale"), tag.getBoolean("Locked"),
+                ResourceKey.create(Registries.DIMENSION, dimension == null ? Level.OVERWORLD.identifier() : dimension),
+                tag.getIntOr("CenterX", 0), tag.getIntOr("CenterZ", 0), tag.getIntOr("Scale", 0),
+                tag.getBooleanOr("Locked", false),
                 colors.length == SIZE * SIZE ? colors : new byte[SIZE * SIZE]);
-        ListTag list = tag.getList("Markers", Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty("Markers");
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            ResourceLocation type = ResourceLocation.tryParse(entry.getString("Type"));
-            ResourceLocation source = ResourceLocation.tryParse(entry.getString("Source"));
+            CompoundTag entry = list.getCompoundOrEmpty(i);
+            Identifier type = Identifier.tryParse(entry.getStringOr("Type", ""));
+            Identifier source = Identifier.tryParse(entry.getStringOr("Source", ""));
             if (type != null && source != null) {
-                data.markers.add(new SurveyMarker(entry.getString("Key"), BlockPos.of(entry.getLong("Pos")), type,
-                        entry.getString("Name"), source));
+                data.markers.add(new SurveyMarker(entry.getStringOr("Key", ""),
+                        BlockPos.of(entry.getLongOr("Pos", 0L)), type, entry.getStringOr("Name", ""), source));
             }
         }
         return data;

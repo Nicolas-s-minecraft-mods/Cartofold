@@ -1,7 +1,6 @@
 package io.github.nicolasgoyon.cartofold.gametest;
 
 import com.mojang.authlib.GameProfile;
-import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.api.LayerContent;
 import io.github.nicolasgoyon.cartofold.paper.PaperWaypoints;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapData;
@@ -12,7 +11,6 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,12 +23,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests for the banners on the minimap and on the map of the world (see {@link BannerService}). */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class BannerGameTests {
     private static final BlockPos BLOCK = new BlockPos(1, 1, 1);
 
@@ -70,7 +64,7 @@ public final class BannerGameTests {
     }
 
     /** A vanilla map on a banner marks it for this player only. A second use removes the mark. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void vanillaMapMarksTheBanner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos block = insideTheMapGrid(helper);
@@ -97,7 +91,7 @@ public final class BannerGameTests {
     }
 
     /** A survey map on a banner marks it. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void surveyMapMarksTheBanner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         helper.setBlock(BLOCK, Blocks.BLUE_BANNER);
@@ -114,7 +108,7 @@ public final class BannerGameTests {
     }
 
     /** A mark follows the color of its banner, and goes away with its banner. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void markFollowsItsBanner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         helper.setBlock(BLOCK, Blocks.RED_BANNER);

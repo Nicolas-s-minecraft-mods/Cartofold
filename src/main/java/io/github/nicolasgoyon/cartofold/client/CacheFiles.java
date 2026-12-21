@@ -11,8 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * The regions of each slice in the cache on the disk of the client (see {@link ClientMapCache}).
@@ -97,7 +97,7 @@ final class CacheFiles {
         }
         String namespace = relative.getName(0).toString();
         String path = relative.subpath(1, end).toString().replace(relative.getFileSystem().getSeparator(), "/");
-        ResourceLocation id = ResourceLocation.tryBuild(namespace, path);
+        Identifier id = Identifier.tryBuild(namespace, path);
         if (id == null) {
             return Optional.empty();
         }

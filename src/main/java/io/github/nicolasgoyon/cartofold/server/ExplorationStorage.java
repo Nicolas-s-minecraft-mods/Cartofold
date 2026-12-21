@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The files of the exploration data, in the folder {@code data/cartofold/} of the world.
@@ -46,7 +46,7 @@ public final class ExplorationStorage {
     }
 
     private Path folder(ExplorationKey key) {
-        ResourceLocation id = key.dimension().location();
+        Identifier id = key.dimension().identifier();
         Path dimension = root.resolve(id.getNamespace()).resolve(id.getPath());
         Path folder = key.slice().surface() ? dimension : dimension.resolve(key.slice().folder());
         // A key with ".." must not reach a file out of the folder of the mod.

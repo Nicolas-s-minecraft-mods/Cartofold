@@ -9,8 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +25,7 @@ import net.minecraft.world.level.saveddata.maps.MapDecorationType;
  */
 public final class PaperTargets {
     /** The source of the markers of the targets. No block has this source. */
-    public static final ResourceLocation SOURCE = ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "target");
+    public static final Identifier SOURCE = Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "target");
     /** The key of the marker of the target in the map. */
     public static final String KEY = "target";
 
@@ -44,7 +44,7 @@ public final class PaperTargets {
      */
     public static ItemStack create(ServerLevel level, BlockPos target, Holder<MapDecorationType> icon, Component name,
             int scale) {
-        ResourceLocation type = icon.unwrapKey().map(ResourceKey::location)
+        Identifier type = icon.unwrapKey().map(ResourceKey::identifier)
                 .orElseThrow(() -> new IllegalArgumentException("The map decoration type of a target has no id"));
         SurveyMapData data = new SurveyMapData(level.dimension(), target.getX(), target.getZ(), scale, false,
                 new byte[PaperMapGeometry.SIZE * PaperMapGeometry.SIZE]);

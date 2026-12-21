@@ -13,17 +13,17 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 class PaperOverlayTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
     private static final ResourceKey<Level> NETHER =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("the_nether"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("the_nether"));
     /** A map of scale 0 around 64, 64: the pixel (x, z) is the block (x, z). */
     private static final PaperMapGeometry GEOMETRY = new PaperMapGeometry(64, 64, 0);
     private static final int FILL = 0xFF00FF00;
@@ -36,7 +36,7 @@ class PaperOverlayTest {
     }
 
     private static LayerContent layer(List<ChunkArea> areas, List<MapLine> lines, List<MapMarker> markers) {
-        return new LayerContent(LayerInfo.of(ResourceLocation.fromNamespaceAndPath("test", "layer"),
+        return new LayerContent(LayerInfo.of(Identifier.fromNamespaceAndPath("test", "layer"),
                 Component.literal("Layer"), 0, true), areas, lines, markers);
     }
 

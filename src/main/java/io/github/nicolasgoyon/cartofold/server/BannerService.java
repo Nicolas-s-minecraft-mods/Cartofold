@@ -21,13 +21,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.UseOnContext;
@@ -144,7 +144,7 @@ public final class BannerService {
         List<BannerMark> marks = marks(player.getUUID());
         List<BannerMark> next = new ArrayList<>(marks.size());
         for (BannerMark mark : marks) {
-            ServerLevel level = player.server.getLevel(mark.dimension());
+            ServerLevel level = player.level().getServer().getLevel(mark.dimension());
             if (level == null || !level.isLoaded(mark.pos())) {
                 next.add(mark);
                 continue;

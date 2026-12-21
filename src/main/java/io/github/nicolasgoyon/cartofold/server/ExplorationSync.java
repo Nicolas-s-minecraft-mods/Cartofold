@@ -83,7 +83,7 @@ public final class ExplorationSync {
             Subscription subscription = old.containsKey(key) ? old.get(key) : new Subscription();
             Set<RegionPos> wanted = new LinkedHashSet<>(slice.regions());
             subscription.regions.retainAll(wanted);
-            subscription.pending.removeIf(chunk -> !wanted.contains(RegionPos.ofChunk(chunk.x, chunk.z)));
+            subscription.pending.removeIf(chunk -> !wanted.contains(RegionPos.ofChunk(chunk.x(), chunk.z())));
             for (RegionPos pos : wanted) {
                 if (subscription.regions.add(pos)) {
                     queueRegion(player, key, subscription, pos, slice.known(pos), now);
@@ -189,11 +189,11 @@ public final class ExplorationSync {
      * @param now   the game time
      */
     void changed(ExplorationKey key, ChunkPos chunk, long now) {
-        RegionPos pos = RegionPos.ofChunk(chunk.x, chunk.z);
+        RegionPos pos = RegionPos.ofChunk(chunk.x(), chunk.z());
         for (Map.Entry<UUID, Map<ExplorationKey, Subscription>> entry : subscriptions.entrySet()) {
             Subscription subscription = entry.getValue().get(key);
             if (subscription != null && subscription.regions.contains(pos) && (allChunks.contains(entry.getKey())
-                    || service.mask(key, entry.getKey(), pos, now).isChunkExplored(chunk.x, chunk.z))) {
+                    || service.mask(key, entry.getKey(), pos, now).isChunkExplored(chunk.x(), chunk.z()))) {
                 subscription.pending.add(chunk);
             }
         }
@@ -210,9 +210,9 @@ public final class ExplorationSync {
      */
     void explored(UUID player, ExplorationKey key, ChunkPos chunk, long now) {
         Subscription subscription = subscriptions.getOrDefault(player, Map.of()).get(key);
-        RegionPos pos = RegionPos.ofChunk(chunk.x, chunk.z);
+        RegionPos pos = RegionPos.ofChunk(chunk.x(), chunk.z());
         if (subscription != null && subscription.regions.contains(pos)
-                && service.region(key, pos, now).sampled(chunk.x, chunk.z) != MapRegion.NEVER) {
+                && service.region(key, pos, now).sampled(chunk.x(), chunk.z()) != MapRegion.NEVER) {
             subscription.pending.add(chunk);
         }
     }
@@ -244,9 +244,9 @@ public final class ExplorationSync {
             while (chunks.size() < Math.min(max, ExplorationChunksPayload.MAX_CHUNKS) && queue.hasNext()) {
                 ChunkPos chunk = queue.next();
                 queue.remove();
-                MapRegion region = service.region(entry.getKey(), RegionPos.ofChunk(chunk.x, chunk.z), now);
-                chunks.add(new ExplorationChunksPayload.Chunk(chunk.x, chunk.z, region.columns(chunk.x, chunk.z),
-                        region.sampled(chunk.x, chunk.z)));
+                MapRegion region = service.region(entry.getKey(), RegionPos.ofChunk(chunk.x(), chunk.z()), now);
+                chunks.add(new ExplorationChunksPayload.Chunk(chunk.x(), chunk.z(), region.columns(chunk.x(), chunk.z()),
+                        region.sampled(chunk.x(), chunk.z())));
             }
             return new ExplorationChunksPayload(entry.getKey(), chunks);
         }

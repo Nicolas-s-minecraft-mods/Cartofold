@@ -14,11 +14,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -77,7 +77,7 @@ public final class MapTiles {
 
     /** A texture with the versions of the data that it shows. */
     private static final class Tile {
-        final ResourceLocation location;
+        final Identifier location;
         final DynamicTexture texture;
         final long bytes;
         long version = -1;
@@ -86,7 +86,7 @@ public final class MapTiles {
         boolean fromDisk;
         long lastUse;
 
-        Tile(ResourceLocation location, DynamicTexture texture, long bytes) {
+        Tile(Identifier location, DynamicTexture texture, long bytes) {
             this.location = location;
             this.texture = texture;
             this.bytes = bytes;
@@ -109,7 +109,7 @@ public final class MapTiles {
      * @param lod       the level of detail, from 0 to {@link TileImage#LODS} - 1
      * @return the location of the texture, or empty if the client has no data for the region
      */
-    public Optional<ResourceLocation> tile(ResourceKey<Level> dimension, RegionPos pos, int lod) {
+    public Optional<Identifier> tile(ResourceKey<Level> dimension, RegionPos pos, int lod) {
         return tile(ExplorationKey.surface(dimension), pos, lod);
     }
 
@@ -121,7 +121,7 @@ public final class MapTiles {
      * @param lod       the level of detail, from 0 to {@link TileImage#LODS} - 1
      * @return the location of the texture, or empty if the client has no data for the region
      */
-    public Optional<ResourceLocation> tile(ExplorationKey dimension, RegionPos pos, int lod) {
+    public Optional<Identifier> tile(ExplorationKey dimension, RegionPos pos, int lod) {
         return tile(dimension, pos, lod, true);
     }
 
@@ -134,11 +134,11 @@ public final class MapTiles {
      * @param lod       the level of detail, from 0 to {@link TileImage#LODS} - 1
      * @return the location of the texture, or empty if the client has no data for the region
      */
-    public Optional<ResourceLocation> live(ExplorationKey dimension, RegionPos pos, int lod) {
+    public Optional<Identifier> live(ExplorationKey dimension, RegionPos pos, int lod) {
         return tile(dimension, pos, lod, false);
     }
 
-    private Optional<ResourceLocation> tile(ExplorationKey dimension, RegionPos pos, int lod, boolean disk) {
+    private Optional<Identifier> tile(ExplorationKey dimension, RegionPos pos, int lod, boolean disk) {
         ClientExploration exploration = ClientExploration.get();
         Optional<MapRegion> region = exploration.region(dimension, pos);
         Key key = new Key(dimension, pos, lod, false);
@@ -169,7 +169,7 @@ public final class MapTiles {
     }
 
     /** The texture of a region with no data: the tile file of the disk, when an IO thread read it. */
-    private Optional<ResourceLocation> fromDisk(Key key, @Nullable Tile tile) {
+    private Optional<Identifier> fromDisk(Key key, @Nullable Tile tile) {
         if (tile == null && updates < UPDATES_PER_FRAME) {
             Optional<int[]> disk = DiskTiles.pixels(key.slice(), key.pos(), key.lod());
             if (disk.isPresent()) {
@@ -188,8 +188,9 @@ public final class MapTiles {
 
     private Tile create(Key key) {
         int size = key.size();
-        Tile tile = new Tile(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "tile/" + nextId++),
-                new DynamicTexture(size, size, true), (long) size * size * PIXEL_BYTES);
+        Identifier location = Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "tile/" + nextId++);
+        Tile tile = new Tile(location, new DynamicTexture(location::toString, size, size, true),
+                (long) size * size * PIXEL_BYTES);
         Minecraft.getInstance().getTextureManager().register(tile.location, tile.texture);
         tiles.put(key, tile);
         return tile;
@@ -203,7 +204,7 @@ public final class MapTiles {
      * @param pos   the tile
      * @return the location of the texture, or empty if the disk has no tile
      */
-    public Optional<ResourceLocation> pyramid(ExplorationKey slice, TilePos pos) {
+    public Optional<Identifier> pyramid(ExplorationKey slice, TilePos pos) {
         Key key = new Key(slice, new RegionPos(pos.x(), pos.z()), pos.level(), true);
         Tile tile = tiles.get(key);
         long written = DiskTiles.written(slice, pos);
@@ -234,13 +235,10 @@ public final class MapTiles {
         int size = image.getWidth();
         for (int z = 0; z < size; z++) {
             for (int x = 0; x < size; x++) {
-                image.setPixelRGBA(x, z, pixels[x + z * size]);
+                image.setPixelABGR(x, z, pixels[x + z * size]);
             }
         }
-        // The texture clamps its coordinates to the edge. With a repeat, a pixel at the edge of a tile can take the
-        // color of the opposite edge when a unit of the screen is not a whole number of pixels (GUI scale 3).
-        tile.texture.bind();
-        image.upload(0, 0, 0, 0, 0, size, size, false, true, false, false);
+        tile.texture.upload();
     }
 
     /**

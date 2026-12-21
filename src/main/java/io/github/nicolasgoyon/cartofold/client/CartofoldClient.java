@@ -5,7 +5,7 @@ import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.view.MinimapLayout;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,7 +21,8 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid = Cartofold.MOD_ID, value = Dist.CLIENT)
 public final class CartofoldClient {
     /** The category of the keys of Cartofold. */
-    public static final String KEY_CATEGORY = "key.categories.cartofold";
+    public static final KeyMapping.Category KEY_CATEGORY =
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "maps"));
 
     public static final KeyMapping TOGGLE_MINIMAP = key("toggle_minimap", GLFW.GLFW_KEY_Y);
     public static final KeyMapping ZOOM_IN = key("zoom_in", GLFW.GLFW_KEY_RIGHT_BRACKET);
@@ -40,6 +41,7 @@ public final class CartofoldClient {
 
     @SubscribeEvent
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        event.registerCategory(KEY_CATEGORY);
         event.register(TOGGLE_MINIMAP);
         event.register(ZOOM_IN);
         event.register(ZOOM_OUT);
@@ -50,14 +52,14 @@ public final class CartofoldClient {
 
     @SubscribeEvent
     public static void onRegisterLayers(RegisterGuiLayersEvent event) {
-        event.registerBelow(VanillaGuiLayers.CHAT, ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "minimap"),
+        event.registerBelow(VanillaGuiLayers.CHAT, Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "minimap"),
                 Minimap::render);
-        event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "world_hud"),
+        event.registerBelowAll(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "world_hud"),
                 WorldHud::render);
     }
 
     @SubscribeEvent
-    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+    public static void onRenderLevelStage(RenderLevelStageEvent.AfterLevel event) {
         WorldHud.capture(event);
     }
 

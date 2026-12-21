@@ -27,5 +27,5 @@ updates:
     commit-message:
       prefix: build
     ignore:
-      # NeoForge must stay on 21.1.x (Minecraft 1.21.1). Update it by hand in gradle.properties.
+      # NeoForge must stay on 26.1.2.x (Minecraft 26.1.2). Update it by hand in gradle.properties.
       - dependency-name: net.neoforged:neoforge

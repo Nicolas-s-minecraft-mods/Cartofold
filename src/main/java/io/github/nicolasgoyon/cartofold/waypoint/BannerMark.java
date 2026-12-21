@@ -11,8 +11,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.maps.MapBanner;
@@ -27,13 +27,13 @@ import net.minecraft.world.level.saveddata.maps.MapBanner;
  */
 public record BannerMark(ResourceKey<Level> dimension, BlockPos pos, DyeColor color, Optional<Component> name) {
     /** The layer of the banners of each player. */
-    public static final ResourceLocation LAYER = ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "banners");
+    public static final Identifier LAYER = Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "banners");
 
     public static final Codec<BannerMark> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(BannerMark::dimension),
             BlockPos.CODEC.fieldOf("pos").forGetter(BannerMark::pos),
             DyeColor.CODEC.fieldOf("color").forGetter(BannerMark::color),
-            ComponentSerialization.FLAT_CODEC.lenientOptionalFieldOf("name").forGetter(BannerMark::name))
+            ComponentSerialization.CODEC.lenientOptionalFieldOf("name").forGetter(BannerMark::name))
             .apply(instance, BannerMark::new));
 
     public static final Codec<List<BannerMark>> LIST_CODEC = CODEC.listOf();
@@ -45,12 +45,12 @@ public record BannerMark(ResourceKey<Level> dimension, BlockPos pos, DyeColor co
 
     /** The identifier of the marker of the banner. */
     public String id() {
-        return dimension.location() + "/" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
+        return dimension.identifier() + "/" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
     /** The marker of the banner: the icon of the vanilla maps, and the name as a tooltip. */
     public MapMarker marker() {
-        ResourceLocation icon = ResourceLocation.withDefaultNamespace("textures/map/decorations/" + color.getName()
+        Identifier icon = Identifier.withDefaultNamespace("textures/map/decorations/" + color.getName()
                 + "_banner.png");
         return new MapMarker(id(), dimension, pos, color.getTextColor(), Optional.of(icon),
                 name.orElse(Component.empty()), name, false);

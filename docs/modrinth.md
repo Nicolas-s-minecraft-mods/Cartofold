@@ -2,7 +2,7 @@
 
 One map engine for all the maps of the game. The name comes from *Kartoffel*: the German word for potato.
 
-Cartofold is a map mod for Minecraft 1.21.1 (NeoForge). It needs no other mod. Install it on the server and on the client: the server records the exploration, and each player gets only the chunks that this player explored.
+Cartofold is a map mod for Minecraft 26.1.2 (NeoForge). It needs no other mod. Install it on the server and on the client: the server records the exploration, and each player gets only the chunks that this player explored.
 
 ## Features
 

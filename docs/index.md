@@ -2,7 +2,7 @@
 
 ![The logo of Cartofold: a potato in the middle of a paper map](assets/logo.png){ width="128" }
 
-Cartofold is a map mod for Minecraft 1.21.1 (NeoForge). It gives one map engine to all the maps of the game: the minimap, the map of the world, the paper maps and the maps of the other mods.
+Cartofold is a map mod for Minecraft 26.1.2 (NeoForge). It gives one map engine to all the maps of the game: the minimap, the map of the world, the paper maps and the maps of the other mods.
 
 The name comes from *Kartoffel*: the German word for potato.
 

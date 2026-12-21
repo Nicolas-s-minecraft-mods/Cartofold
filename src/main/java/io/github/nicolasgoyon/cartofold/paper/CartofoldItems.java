@@ -4,7 +4,6 @@ import io.github.nicolasgoyon.cartofold.Cartofold;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -28,9 +27,9 @@ public final class CartofoldItems {
                     .persistent(SurveyMapAction.CODEC).networkSynchronized(SurveyMapAction.STREAM_CODEC).build());
 
     public static final DeferredItem<EmptySurveyMapItem> EMPTY_SURVEY_MAP =
-            ITEMS.registerItem("empty_survey_map", EmptySurveyMapItem::new, new Item.Properties());
+            ITEMS.registerItem("empty_survey_map", EmptySurveyMapItem::new);
     public static final DeferredItem<SurveyMapItem> SURVEY_MAP =
-            ITEMS.registerItem("survey_map", SurveyMapItem::new, new Item.Properties());
+            ITEMS.registerItem("survey_map", SurveyMapItem::new);
 
     private CartofoldItems() {
     }

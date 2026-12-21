@@ -7,7 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * Adds or changes a waypoint: its name, its position, its color and its distances in the world. An empty distance
@@ -169,20 +169,20 @@ public final class WaypointScreen extends Screen {
     }
 
     private void send(Waypoint waypoint, boolean remove) {
-        PacketDistributor.sendToServer(new WaypointActionPayload(waypoint, remove));
+        ClientPacketDistributor.sendToServer(new WaypointActionPayload(waypoint, remove));
         onClose();
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int left = width / 2 - FIELD_WIDTH / 2;
         int top = top();
-        graphics.drawCenteredString(font, title, width / 2, top - 20, 0xFFFFFFFF);
+        graphics.centeredText(font, title, width / 2, top - 20, 0xFFFFFFFF);
         int half = (FIELD_WIDTH - 4) / 2;
-        graphics.drawString(font, Component.translatable("cartofold.waypoint.min_distance"), left, top + ROW * 3,
+        graphics.text(font, Component.translatable("cartofold.waypoint.min_distance"), left, top + ROW * 3,
                 0xFFA0A0A0);
-        graphics.drawString(font, Component.translatable("cartofold.waypoint.max_distance"), left + half + 4,
+        graphics.text(font, Component.translatable("cartofold.waypoint.max_distance"), left + half + 4,
                 top + ROW * 3, 0xFFA0A0A0);
         graphics.fill(left + FIELD_WIDTH + 6, top + ROW * 2, left + FIELD_WIDTH + 26, top + ROW * 2 + 20,
                 0xFF000000 | color);

@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The description of a layer.
@@ -18,10 +18,10 @@ import net.minecraft.resources.ResourceLocation;
  * @param views        the kinds of views that show the layer
  * @param onlyExplored true to show the parts of the layer only on the chunks that the player explored
  */
-public record LayerInfo(ResourceLocation id, Component name, int order, Set<MapViewKind> views,
+public record LayerInfo(Identifier id, Component name, int order, Set<MapViewKind> views,
         boolean onlyExplored) {
     public static final StreamCodec<RegistryFriendlyByteBuf, LayerInfo> STREAM_CODEC = StreamCodec.composite(
-            ResourceLocation.STREAM_CODEC, LayerInfo::id,
+            Identifier.STREAM_CODEC, LayerInfo::id,
             ComponentSerialization.STREAM_CODEC, LayerInfo::name,
             ByteBufCodecs.VAR_INT, LayerInfo::order,
             ByteBufCodecs.VAR_INT.map(MapViewKind::fromMask, MapViewKind::toMask), LayerInfo::views,
@@ -33,7 +33,7 @@ public record LayerInfo(ResourceLocation id, Component name, int order, Set<MapV
     }
 
     /** A layer on all the kinds of views. */
-    public static LayerInfo of(ResourceLocation id, Component name, int order, boolean onlyExplored) {
+    public static LayerInfo of(Identifier id, Component name, int order, boolean onlyExplored) {
         return new LayerInfo(id, name, order, MapViewKind.all(), onlyExplored);
     }
 }

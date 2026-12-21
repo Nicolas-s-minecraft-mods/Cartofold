@@ -65,7 +65,7 @@ public final class MapShares {
     }
 
     private static long now(ServerPlayer player) {
-        return player.server.overworld().getGameTime();
+        return player.level().getServer().overworld().getGameTime();
     }
 
     /** Offers the explored chunks of a player to another player. The result is 1 if the offer goes. */
@@ -80,7 +80,7 @@ public final class MapShares {
             return 0;
         }
         OFFERS.computeIfAbsent(to.getUUID(), ignored -> new HashMap<>()).put(from.getUUID(), now);
-        String name = from.getGameProfile().getName();
+        String name = from.getGameProfile().name();
         MutableComponent message = Component.translatable("cartofold.share.offer", from.getDisplayName())
                 .append(" ").append(button("cartofold.share.accept", "/cartofold share accept " + name,
                         ChatFormatting.GREEN))
@@ -93,8 +93,8 @@ public final class MapShares {
 
     private static Component button(String key, String command, ChatFormatting color) {
         return Component.literal("[").append(Component.translatable(key)).append("]").withStyle(style -> style
-                .withColor(color).withBold(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command))));
+                .withColor(color).withBold(true).withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
     }
 
     /** True if an offer of a player to another player exists and did not expire. The offer then goes away. */
@@ -121,7 +121,7 @@ public final class MapShares {
         if (service == null) {
             return 0;
         }
-        MinecraftServer server = to.server;
+        MinecraftServer server = to.level().getServer();
         UUID toId = to.getUUID();
         UUID fromId = from.getUUID();
         Component toName = to.getDisplayName();

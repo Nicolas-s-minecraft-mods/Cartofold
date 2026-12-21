@@ -27,7 +27,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -42,8 +42,8 @@ import net.neoforged.neoforge.common.NeoForge;
  */
 public final class ApiExamples {
     // --8<-- [start:constants]
-    private static final ResourceLocation TERRITORIES = ResourceLocation.fromNamespaceAndPath("mymod", "territories");
-    private static final ResourceLocation CARAVANS = ResourceLocation.fromNamespaceAndPath("mymod", "caravans");
+    private static final Identifier TERRITORIES = Identifier.fromNamespaceAndPath("mymod", "territories");
+    private static final Identifier CARAVANS = Identifier.fromNamespaceAndPath("mymod", "caravans");
     private static final int FACTION_COLOR = 0xFF4040;
     // --8<-- [end:constants]
 
@@ -56,7 +56,7 @@ public final class ApiExamples {
         LayerInfo info = LayerInfo.of(TERRITORIES, Component.literal("Territories"), 10, true);
 
         ChunkArea territory = ChunkArea.of("north_village", Level.OVERWORLD,
-                List.of(new ChunkPos(heart), new ChunkPos(heart.east(16))),
+                List.of(ChunkPos.containing(heart), ChunkPos.containing(heart.east(16))),
                 0x40FF4040, // the fill, in ARGB
                 0xFFFF4040, // the border, in ARGB
                 Component.literal("North village"),
@@ -77,7 +77,7 @@ public final class ApiExamples {
     // --8<-- [start:player-layer]
     /** A layer for one player, with a clickable marker. Only the frames and the map of the world show it. */
     public static void showQuest(ServerPlayer player, BlockPos target) {
-        ResourceLocation layer = ResourceLocation.fromNamespaceAndPath("mymod", "quest");
+        Identifier layer = Identifier.fromNamespaceAndPath("mymod", "quest");
         LayerInfo info = new LayerInfo(layer, Component.literal("Quest"), 20,
                 Set.of(MapViewKind.WORLD_MAP, MapViewKind.FRAME), false);
 
@@ -126,7 +126,7 @@ public final class ApiExamples {
     /** A block of the mod marks the survey maps. Call this method once, in the setup of the mod. */
     public static void registerPaperMarkers() {
         PaperMapMarkers.register(PaperMarkerSource.of(
-                ResourceLocation.fromNamespaceAndPath("mymod", "beacon"),
+                Identifier.fromNamespaceAndPath("mymod", "beacon"),
                 state -> state.is(Blocks.BEACON),
                 CartofoldMapDecorations.WAYPOINT,
                 (level, pos) -> Optional.of(Component.literal("Beacon"))));
@@ -142,7 +142,7 @@ public final class ApiExamples {
 
     /** The treasure is open: the maps of this treasure lose their target. */
     public static void treasureOpened(ServerPlayer holder, ItemStack map) {
-        PaperMapMarkers.clearTarget(holder.server, map);
+        PaperMapMarkers.clearTarget(holder.level().getServer(), map);
     }
     // --8<-- [end:target-map]
 
@@ -152,7 +152,7 @@ public final class ApiExamples {
         CartofoldClientLayers.register(new MapLayerRenderer() {
             @Override
             public LayerInfo info() {
-                return LayerInfo.of(ResourceLocation.fromNamespaceAndPath("mymod", "weather"),
+                return LayerInfo.of(Identifier.fromNamespaceAndPath("mymod", "weather"),
                         Component.literal("Weather"), 20, false);
             }
 
@@ -205,7 +205,7 @@ public final class ApiExamples {
                     .bounds(270, 54, 100, 20).build());
         }
 
-        private void select(ResourceLocation layer, String marker) {
+        private void select(Identifier layer, String marker) {
             selected = marker;
             if (frame != null) {
                 frame.select(layer, marker);
