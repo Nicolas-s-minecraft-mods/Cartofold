@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.saveddata.maps.MapDecorationType;
  *
  * <pre>{@code
  * PaperMapMarkers.register(PaperMarkerSource.of(
- *         ResourceLocation.fromNamespaceAndPath("mymod", "village_heart"),
+ *         Identifier.fromNamespaceAndPath("mymod", "village_heart"),
  *         state -> state.is(MyBlocks.VILLAGE_HEART.get()),
  *         MyMapDecorations.VILLAGE,
  *         (level, pos) -> villageAt(level, pos).map(village -> Component.literal(village.name()))));
@@ -36,7 +36,7 @@ public final class PaperMapMarkers {
      * use of a survey map on a block of a source to the map, before the block (see {@link #register}).
      */
     public static final TagKey<Item> SURVEY_MAPS =
-            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "survey_maps"));
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "survey_maps"));
 
     private PaperMapMarkers() {
     }

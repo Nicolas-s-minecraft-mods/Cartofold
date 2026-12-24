@@ -12,18 +12,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * Tells the server the regions near the player and the regions of the open views (the map of the world, the map
@@ -167,7 +167,7 @@ public final class ExplorationRequests {
             if (all) {
                 ClientExploration.get().allChunks(dimension);
             }
-            PacketDistributor.sendToServer(new ExplorationRequestPayload(dimension, withKnown(dimension, slices), all));
+            ClientPacketDistributor.sendToServer(new ExplorationRequestPayload(dimension, withKnown(dimension, slices), all));
             ClientExploration.get().retain(requested);
         }
     }

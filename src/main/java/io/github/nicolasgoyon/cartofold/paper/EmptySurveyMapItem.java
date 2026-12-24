@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,10 +17,10 @@ public final class EmptySurveyMapItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!(level instanceof ServerLevel server)) {
-            return InteractionResultHolder.success(stack);
+            return InteractionResult.SUCCESS;
         }
         stack.consume(1, player);
         player.awardStat(Stats.ITEM_USED.get(this));
@@ -29,11 +29,11 @@ public final class EmptySurveyMapItem extends Item {
         ItemStack map = SurveyMapItem.create(server.getServer(),
                 SurveyMapData.around(level.dimension(), player.getBlockX(), player.getBlockZ(), 0));
         if (stack.isEmpty()) {
-            return InteractionResultHolder.consume(map);
+            return InteractionResult.SUCCESS.heldItemTransformedTo(map);
         }
         if (!player.getInventory().add(map.copy())) {
             player.drop(map, false);
         }
-        return InteractionResultHolder.consume(stack);
+        return InteractionResult.SUCCESS;
     }
 }

@@ -1,6 +1,6 @@
 # Cartofold design
 
-Cartofold is a map mod for Minecraft 1.21.1 (NeoForge). It gives one map engine to all the maps of the game: the minimap, the map of the world (key M), the paper maps and the map frames of the other mods. The other mods add layers to all these maps with an API.
+Cartofold is a map mod for Minecraft 26.1.2 (NeoForge). It gives one map engine to all the maps of the game: the minimap, the map of the world (key M), the paper maps and the map frames of the other mods. The other mods add layers to all these maps with an API.
 
 ## Principles
 

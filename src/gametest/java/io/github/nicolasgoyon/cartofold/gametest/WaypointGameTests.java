@@ -1,7 +1,6 @@
 package io.github.nicolasgoyon.cartofold.gametest;
 
 import com.mojang.authlib.GameProfile;
-import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.network.WaypointActionPayload;
 import io.github.nicolasgoyon.cartofold.server.WaypointService;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
@@ -9,27 +8,22 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests for the waypoints of the players on the server (see {@link WaypointService}). */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class WaypointGameTests {
     private WaypointGameTests() {
     }
 
     /** A player adds, changes and removes a waypoint. A death adds a waypoint at the place of the death. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void playerKeepsItsWaypoints(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaypointService service = WaypointService.get().orElseThrow();
@@ -57,14 +51,14 @@ public final class WaypointGameTests {
     }
 
     /** The server refuses a waypoint of an unknown dimension, a false death, and a flood of actions. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void serverChecksTheActionsOfTheClient(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaypointService service = WaypointService.get().orElseThrow();
         ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_checks"));
         BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
         ResourceKey<Level> unknown = ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.fromNamespaceAndPath("cartofold_test", "nowhere"));
+                Identifier.fromNamespaceAndPath("cartofold_test", "nowhere"));
 
         service.apply(player, new WaypointActionPayload(new Waypoint(UUID.randomUUID(), "Far", 0xFF0000, unknown, pos,
                 false), false));

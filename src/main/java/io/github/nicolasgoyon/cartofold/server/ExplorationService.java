@@ -30,12 +30,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -88,8 +90,8 @@ public final class ExplorationService {
     public static final int CAVE_SKY_LIGHT = 3;
     /** The largest radius of the exploration around a player, in chunks. */
     public static final int MAX_RADIUS = 12;
-    /** The permission level of a player that can see all the chunks with a sample (see {@link ExplorationSync}). */
-    public static final int ALL_CHUNKS_PERMISSION = 2;
+    /** The permission of a player that can see all the chunks with a sample (see {@link ExplorationSync}). */
+    public static final Permission ALL_CHUNKS_PERMISSION = Permissions.COMMANDS_GAMEMASTER;
     /** A chunk gets a new sample after this number of ticks. */
     public static final long RESAMPLE_TICKS = 20L * 60L * 2L;
     /** The largest number of samples each tick. */
@@ -231,13 +233,13 @@ public final class ExplorationService {
             List<ExplorationRequestPayload.SliceRegions> slices = entry.getValue().slices().stream()
                     .filter(slice -> validSlice(level, slice.slice())).toList();
             sync.request(player.getUUID(), level.dimension(), slices, now,
-                    entry.getValue().allChunks() && player.hasPermissions(ALL_CHUNKS_PERMISSION));
+                    entry.getValue().allChunks() && player.permissions().hasPermission(ALL_CHUNKS_PERMISSION));
         }
     }
 
     /** True if a slice is the surface, or a band of caves in the height of a level. */
     public static boolean validSlice(Level level, MapSlice slice) {
-        return slice.surface() || (slice.minY() >= level.getMinBuildHeight() && slice.maxY() <= level.getMaxBuildHeight());
+        return slice.surface() || (slice.minY() >= level.getMinY() && slice.maxY() <= level.getMaxY() + 1);
     }
 
     /** The data that the server sends to the clients. */
@@ -254,7 +256,7 @@ public final class ExplorationService {
                 sync.remove(uuid);
                 continue;
             }
-            if (sync.getsAllChunks(uuid) && !player.hasPermissions(ALL_CHUNKS_PERMISSION)) {
+            if (sync.getsAllChunks(uuid) && !player.permissions().hasPermission(ALL_CHUNKS_PERMISSION)) {
                 sync.revokeAllChunks(uuid);
             }
             ExplorationChunksPayload payload = sync.poll(uuid, ExplorationSync.CHUNKS_PER_TICK, now);
@@ -279,7 +281,7 @@ public final class ExplorationService {
      * @param player the player
      */
     public void explore(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         int radius = normalRadius();
         explore(player, ExplorationKey.surface(level.dimension()), radius);
         if (underground(player)) {
@@ -322,7 +324,7 @@ public final class ExplorationService {
         }
         int radius = normalRadius();
         SpyglassCone cone = new SpyglassCone(player.getYRot(), SpyglassCone.length(radius, range), angle);
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         ExplorationKey key = ExplorationKey.surface(level.dimension());
         LevelData data = data(key);
         long now = now();
@@ -335,8 +337,8 @@ public final class ExplorationService {
                 if (!cone.contains(dx, dz)) {
                     continue;
                 }
-                int chunkX = center.x + dx;
-                int chunkZ = center.z + dz;
+                int chunkX = center.x() + dx;
+                int chunkZ = center.z() + dz;
                 if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
                     exploreLoaded(player, key, data, chunkX, chunkZ, now);
                 } else if (Math.max(Math.abs(dx), Math.abs(dz)) > radius) {
@@ -361,14 +363,14 @@ public final class ExplorationService {
 
     /** Explores the loaded chunks of a slice within a radius of a player. */
     private void explore(ServerPlayer player, ExplorationKey key, int radius) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         LevelData data = data(key);
         long now = now();
         ChunkPos center = player.chunkPosition();
         for (int dz = -radius; dz <= radius; dz++) {
             for (int dx = -radius; dx <= radius; dx++) {
-                int chunkX = center.x + dx;
-                int chunkZ = center.z + dz;
+                int chunkX = center.x() + dx;
+                int chunkZ = center.z() + dz;
                 if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
                     exploreLoaded(player, key, data, chunkX, chunkZ, now);
                 }
@@ -446,7 +448,7 @@ public final class ExplorationService {
         for (ServerLevel level : server.getAllLevels()) {
             List<ExplorationKey> keys = new ArrayList<>();
             keys.add(ExplorationKey.surface(level.dimension()));
-            for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y += MapSlice.HEIGHT) {
+            for (int y = level.getMinY(); y < level.getMaxY() + 1; y += MapSlice.HEIGHT) {
                 keys.add(new ExplorationKey(level.dimension(), MapSlice.caveAt(y)));
             }
             for (ExplorationKey key : keys) {
@@ -517,15 +519,15 @@ public final class ExplorationService {
      * @return true if the chunk was loaded
      */
     boolean sample(ServerLevel level, ExplorationKey key, ChunkPos pos, long now) {
-        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
         if (chunk == null) {
             return false;
         }
         Optional<ChunkColumns> columns = ColumnSampler.sample(level, chunk, key.slice());
         if (columns.isPresent()) {
-            MapRegion region = region(key, RegionPos.ofChunk(pos.x, pos.z), now);
-            boolean first = region.sampled(pos.x, pos.z) == MapRegion.NEVER;
-            if (region.put(pos.x, pos.z, columns.get(), now) || first) {
+            MapRegion region = region(key, RegionPos.ofChunk(pos.x(), pos.z()), now);
+            boolean first = region.sampled(pos.x(), pos.z()) == MapRegion.NEVER;
+            if (region.put(pos.x(), pos.z(), columns.get(), now) || first) {
                 sync.changed(key, pos, now);
             }
             if (first && key.slice().surface()) {
@@ -540,7 +542,7 @@ public final class ExplorationService {
      * the server went near. This method creates no new region.
      *
      * @param level  the dimension
-     * @param chunks the chunks, as {@link ChunkPos#toLong()}
+     * @param chunks the chunks, as {@link ChunkPos#pack()}
      * @return the chunks with map data
      */
     public LongSet sampledChunks(ResourceKey<Level> level, LongSet chunks) {

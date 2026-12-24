@@ -13,7 +13,7 @@ final class GreyAreas {
     private GreyAreas() {
     }
 
-    /** True if a set of chunks contains one of the new chunks. Both sets have chunks as {@link ChunkPos#toLong()}. */
+    /** True if a set of chunks contains one of the new chunks. Both sets have chunks as {@link ChunkPos#pack()}. */
     static boolean touches(LongSet area, @Nullable LongSet newChunks) {
         if (newChunks == null || newChunks.isEmpty()) {
             return false;

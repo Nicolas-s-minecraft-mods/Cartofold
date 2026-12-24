@@ -3,7 +3,7 @@ package io.github.nicolasgoyon.cartofold.client;
 import java.util.Comparator;
 import java.util.List;
 import javax.annotation.Nullable;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -38,8 +38,8 @@ public final class ShareScreen extends Screen {
             return List.of();
         }
         return connection.getOnlinePlayers().stream()
-                .filter(info -> !info.getProfile().getId().equals(minecraft.player.getUUID()))
-                .map(PlayerInfo::getProfile).map(profile -> profile.getName())
+                .filter(info -> !info.getProfile().id().equals(minecraft.player.getUUID()))
+                .map(PlayerInfo::getProfile).map(profile -> profile.name())
                 .sorted(Comparator.comparing(name -> name.toLowerCase(java.util.Locale.ROOT))).toList();
     }
 
@@ -87,13 +87,13 @@ public final class ShareScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, TOP - 34, 0xFFFFFFFF);
-        graphics.drawCenteredString(font, Component.translatable("cartofold.share.help"), width / 2, TOP - 20,
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.centeredText(font, title, width / 2, TOP - 34, 0xFFFFFFFF);
+        graphics.centeredText(font, Component.translatable("cartofold.share.help"), width / 2, TOP - 20,
                 0xFFA0A0A0);
         if (players().isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("cartofold.share.nobody"), width / 2, TOP + 6,
+            graphics.centeredText(font, Component.translatable("cartofold.share.nobody"), width / 2, TOP + 6,
                     0xFFFFFFFF);
         }
     }

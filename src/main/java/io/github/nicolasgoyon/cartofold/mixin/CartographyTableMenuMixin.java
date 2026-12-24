@@ -6,13 +6,14 @@ import io.github.nicolasgoyon.cartofold.paper.CartofoldItems;
 import io.github.nicolasgoyon.cartofold.paper.MapMoves;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapItem;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapTable;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CartographyTableMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Final;
@@ -81,13 +82,20 @@ abstract class CartographyTableMenuMixin extends AbstractContainerMenu {
         });
     }
 
-    /** A shift click puts a survey map in the first slot, and an empty survey map in the second slot. */
+    /** A shift click puts a survey map in the first slot. */
     @WrapOperation(method = "quickMoveStack", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"))
-    private boolean cartofold$surveyMapSlot(ItemStack stack, Item item, Operation<Boolean> original) {
-        if (item == Items.FILLED_MAP && stack.is(CartofoldItems.SURVEY_MAP.get())) {
+            target = "Lnet/minecraft/world/item/ItemStack;has(Lnet/minecraft/core/component/DataComponentType;)Z"))
+    private boolean cartofold$surveyMapSlot(ItemStack stack, DataComponentType<?> type, Operation<Boolean> original) {
+        if (type == DataComponents.MAP_ID && stack.getItem() instanceof SurveyMapItem) {
             return true;
         }
+        return original.call(stack, type);
+    }
+
+    /** A shift click puts an empty survey map in the second slot. */
+    @WrapOperation(method = "quickMoveStack", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z"))
+    private boolean cartofold$emptySurveyMapSlot(ItemStack stack, Object item, Operation<Boolean> original) {
         if (item == Items.MAP && stack.is(CartofoldItems.EMPTY_SURVEY_MAP.get())) {
             return true;
         }

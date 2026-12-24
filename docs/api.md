@@ -59,7 +59,7 @@ With an optional dependency, call the API only when Cartofold is loaded (`ModLis
 A mod of the server sends the content of a layer with `CartofoldLayers`. A new content of a layer replaces its old content. The calls go on the server thread, after the start of the server.
 
 ```java
-ResourceLocation id = ResourceLocation.fromNamespaceAndPath("mymod", "territories");
+Identifier id = Identifier.fromNamespaceAndPath("mymod", "territories");
 // Order 10, on all the kinds of views, only on the chunks that the player explored.
 LayerInfo info = LayerInfo.of(id, Component.translatable("mymod.layer.territories"), 10, true);
 
@@ -141,7 +141,7 @@ A marker with a tinted icon shows the same icon in many colors, with no texture 
 MapMarker village = MapMarker.tinted("north_village", Level.OVERWORLD, pos, factionColor, MarkerShapes.SQUARE,
         Component.literal("North village"));
 // A white icon of the mod.
-ResourceLocation icon = ResourceLocation.fromNamespaceAndPath("mymod", "textures/map/ruin.png");
+Identifier icon = Identifier.fromNamespaceAndPath("mymod", "textures/map/ruin.png");
 MapMarker ruin = MapMarker.tinted("old_ruin", Level.OVERWORLD, pos, factionColor, icon, Component.literal("Ruin"));
 ```
 
@@ -165,7 +165,7 @@ The survey maps are the paper maps of Cartofold. A player marks a place on a sur
 
 ```java
 PaperMapMarkers.register(PaperMarkerSource.of(
-        ResourceLocation.fromNamespaceAndPath("mymod", "village_heart"),
+        Identifier.fromNamespaceAndPath("mymod", "village_heart"),
         state -> state.is(MyBlocks.VILLAGE_HEART.get()),
         MyMapDecorations.VILLAGE, // a MapDecorationType, or CartofoldMapDecorations.WAYPOINT
         (level, pos) -> villageAt(level, pos).map(village -> Component.literal(village.name()))));
@@ -198,7 +198,7 @@ A mod of the client can draw a layer itself, from data that the client has. Cart
 CartofoldClientLayers.register(new MapLayerRenderer() {
     @Override
     public LayerInfo info() {
-        return LayerInfo.of(ResourceLocation.fromNamespaceAndPath("mymod", "weather"),
+        return LayerInfo.of(Identifier.fromNamespaceAndPath("mymod", "weather"),
                 Component.literal("Weather"), 20, false);
     }
 
@@ -217,7 +217,7 @@ The minimap and the map of the world show the loaded entities near the player as
 
 ```java
 EntityMarkerKinds.register(new EntityMarkerKinds.Kind(
-        ResourceLocation.fromNamespaceAndPath("mymod", "caravans"),
+        Identifier.fromNamespaceAndPath("mymod", "caravans"),
         Component.literal("Caravans"), 0xC08040,
         entity -> entity instanceof CaravanEntity));
 ```

@@ -9,6 +9,7 @@ import io.github.nicolasgoyon.cartofold.data.ChunkColumns;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
 import java.util.Arrays;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.material.MapColor;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,7 @@ class TileImageTest {
         int[] pixels = TileImage.render(region, null, 0);
 
         assertEquals(512 * 512, pixels.length);
-        assertEquals(MapColor.GRASS.calculateRGBColor(MapColor.Brightness.NORMAL), pixels[5 + 5 * 512]);
+        assertEquals(ARGB.toABGR(MapColor.GRASS.calculateARGBColor(MapColor.Brightness.NORMAL)), pixels[5 + 5 * 512]);
         assertEquals(0, pixels[16 + 5 * 512]);
     }
 
@@ -45,8 +46,8 @@ class TileImageTest {
 
         int[] pixels = TileImage.render(region, null, 0);
 
-        assertEquals(MapColor.STONE.calculateRGBColor(MapColor.Brightness.HIGH), pixels[4 + 8 * 512]);
-        assertEquals(MapColor.STONE.calculateRGBColor(MapColor.Brightness.LOW), pixels[4 + 9 * 512]);
+        assertEquals(ARGB.toABGR(MapColor.STONE.calculateARGBColor(MapColor.Brightness.HIGH)), pixels[4 + 8 * 512]);
+        assertEquals(ARGB.toABGR(MapColor.STONE.calculateARGBColor(MapColor.Brightness.LOW)), pixels[4 + 9 * 512]);
     }
 
     @Test
@@ -56,9 +57,9 @@ class TileImageTest {
         region.put(0, 0, flat(MapColor.STONE, 64, 0), 1);
         north.put(0, -1, flat(MapColor.STONE, 50, 0), 1);
 
-        assertEquals(MapColor.STONE.calculateRGBColor(MapColor.Brightness.HIGH),
+        assertEquals(ARGB.toABGR(MapColor.STONE.calculateARGBColor(MapColor.Brightness.HIGH)),
                 TileImage.render(region, north, 0)[2]);
-        assertEquals(MapColor.STONE.calculateRGBColor(MapColor.Brightness.NORMAL),
+        assertEquals(ARGB.toABGR(MapColor.STONE.calculateARGBColor(MapColor.Brightness.NORMAL)),
                 TileImage.render(region, null, 0)[2]);
     }
 
@@ -76,7 +77,7 @@ class TileImageTest {
         int[] pixels = TileImage.render(region, null, 3);
 
         assertEquals(64 * 64, pixels.length);
-        assertEquals(MapColor.SAND.calculateRGBColor(MapColor.Brightness.NORMAL), pixels[0]);
+        assertEquals(ARGB.toABGR(MapColor.SAND.calculateARGBColor(MapColor.Brightness.NORMAL)), pixels[0]);
         assertEquals(0, pixels[2]);
         assertThrows(IllegalArgumentException.class, () -> TileImage.size(TileImage.LODS));
     }
@@ -124,7 +125,7 @@ class TileImageTest {
         int[] sampled = TileImage.sample(TileImage.render(region, null, 0), 1);
 
         // On flat land and water, the shade does not depend on the level.
-        assertEquals(MapColor.GRASS.calculateRGBColor(MapColor.Brightness.NORMAL), sampled[8 + 8 * 256]);
+        assertEquals(ARGB.toABGR(MapColor.GRASS.calculateARGBColor(MapColor.Brightness.NORMAL)), sampled[8 + 8 * 256]);
         assertEquals(0, sampled[0]);
     }
 }

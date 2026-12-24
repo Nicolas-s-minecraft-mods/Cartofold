@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Minecraft 1.21.1.
-- NeoForge 21.1.
+- Minecraft 26.1.2.
+- NeoForge 26.1.2.
 
 Cartofold needs no other mod.
 

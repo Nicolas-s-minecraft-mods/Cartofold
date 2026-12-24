@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.visitors.CollectFields;
@@ -36,8 +37,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * The update of a survey map at a distance, in the cartography table (see {@link MapMoves#UPDATE}).
@@ -63,13 +67,20 @@ public final class MapUpdates {
     private static final int CHECKS = 32;
     /** The largest number of chunks that load at the same time, for each update. */
     public static final int LOADS = 8;
+    private static final DeferredRegister<TicketType> TICKET_TYPES =
+            DeferredRegister.create(Registries.TICKET_TYPE, Cartofold.MOD_ID);
     /** The ticket that keeps a chunk loaded until the update paints it. */
-    private static final TicketType<ChunkPos> TICKET = TicketType.create(Cartofold.MOD_ID + ":map_update",
-            Comparator.comparingLong(ChunkPos::toLong));
+    private static final DeferredHolder<TicketType, TicketType> TICKET = TICKET_TYPES.register("map_update",
+            () -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
     private static final String FULL = "minecraft:full";
     private static final List<Job> JOBS = new ArrayList<>();
 
     private MapUpdates() {
+    }
+
+    /** Registers the ticket type of the updates. */
+    public static void register(IEventBus modEventBus) {
+        TICKET_TYPES.register(modEventBus);
     }
 
     /** An update in progress. */
@@ -101,7 +112,7 @@ public final class MapUpdates {
         /** Removes the ticket of a chunk, if the update has one. */
         void release(ChunkPos chunk) {
             if (tickets.remove(chunk)) {
-                level.getChunkSource().removeRegionTicket(TICKET, chunk, 0, chunk);
+                level.getChunkSource().removeTicketWithRadius(TICKET.get(), chunk, 0);
             }
         }
 
@@ -162,7 +173,7 @@ public final class MapUpdates {
         int middleX = data.centerX() >> 4;
         int middleZ = data.centerZ() >> 4;
         chunks.sort(Comparator.<ChunkPos, Boolean>comparing(chunk -> explored(data, chunk))
-                .thenComparingInt(chunk -> Math.max(Math.abs(chunk.x - middleX), Math.abs(chunk.z - middleZ))));
+                .thenComparingInt(chunk -> Math.max(Math.abs(chunk.x() - middleX), Math.abs(chunk.z() - middleZ))));
         return chunks.subList(0, Math.min(LIMIT, chunks.size()));
     }
 
@@ -208,11 +219,11 @@ public final class MapUpdates {
     static int[] pixels(SurveyMapData data, ChunkPos chunk) {
         int[] range = {MapMoves.SIZE, -1, MapMoves.SIZE, -1};
         for (int p = 0; p < MapMoves.SIZE; p++) {
-            if (blockX(data, p) >> 4 == chunk.x) {
+            if (blockX(data, p) >> 4 == chunk.x()) {
                 range[0] = Math.min(range[0], p);
                 range[1] = Math.max(range[1], p);
             }
-            if (blockZ(data, p) >> 4 == chunk.z) {
+            if (blockZ(data, p) >> 4 == chunk.z()) {
                 range[2] = Math.min(range[2], p);
                 range[3] = Math.max(range[3], p);
             }
@@ -237,7 +248,7 @@ public final class MapUpdates {
             load(job);
             ChunkPos chunk;
             while (budget > 0 && (chunk = job.loaded.poll()) != null) {
-                LevelChunk loaded = job.level.getChunkSource().getChunkNow(chunk.x, chunk.z);
+                LevelChunk loaded = job.level.getChunkSource().getChunkNow(chunk.x(), chunk.z());
                 if (loaded != null) {
                     paint(job, data, loaded);
                     budget--;
@@ -261,16 +272,16 @@ public final class MapUpdates {
         ChunkPos chunk;
         while (job.loading < LOADS && (chunk = job.ready.poll()) != null) {
             ServerChunkCache chunks = job.level.getChunkSource();
-            if (chunks.getChunkNow(chunk.x, chunk.z) != null) {
+            if (chunks.getChunkNow(chunk.x(), chunk.z()) != null) {
                 job.loaded.add(chunk);
                 continue;
             }
             ChunkPos pos = chunk;
-            chunks.addRegionTicket(TICKET, pos, 0, pos);
+            chunks.addTicketWithRadius(TICKET.get(), pos, 0);
             job.tickets.add(pos);
             job.loading++;
             // The load reports its end in the queues of the job: the future is not needed.
-            var unused = chunks.getChunkFuture(pos.x, pos.z, ChunkStatus.FULL, true)
+            var _ = chunks.getChunkFuture(pos.x(), pos.z(), ChunkStatus.FULL, true)
                     .whenComplete((result, error) -> job.level.getServer().execute(() -> {
                         job.loading--;
                         job.loaded.add(pos);
@@ -286,13 +297,13 @@ public final class MapUpdates {
     private static void check(Job job) {
         while (job.checking < CHECKS && !job.waiting.isEmpty()) {
             ChunkPos chunk = job.waiting.poll();
-            if (job.level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null) {
+            if (job.level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
                 job.ready.add(chunk);
                 continue;
             }
             // A full chunk that unloads now is still in the memory, and maybe not yet on the disk: the check of the
             // disk can then find no full chunk. The ticket of the load keeps this chunk.
-            ChunkHolder holder = job.level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk.toLong());
+            ChunkHolder holder = job.level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk.pack());
             if (holder != null && holder.getPersistedStatus() == ChunkStatus.FULL) {
                 job.ready.add(chunk);
                 continue;
@@ -300,10 +311,10 @@ public final class MapUpdates {
             job.checking++;
             CollectFields status = new CollectFields(new FieldSelector(StringTag.TYPE, "Status"));
             // The check reports its result in the queues of the job: the future is not needed.
-            var unused = job.level.getChunkSource().chunkMap.chunkScanner().scanChunk(chunk, status)
+            var _ = job.level.getChunkSource().chunkMap.chunkScanner().scanChunk(chunk, status)
                     .whenComplete((result, error) -> {
                 if (error == null && status.getResult() instanceof CompoundTag tag
-                        && FULL.equals(tag.getString("Status"))) {
+                        && FULL.equals(tag.getStringOr("Status", ""))) {
                     job.ready.add(chunk);
                 }
                 job.level.getServer().execute(() -> job.checking--);
@@ -330,14 +341,14 @@ public final class MapUpdates {
                         pos.set(startX + dx, 0, startZ + dz);
                         int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()) + 1;
                         BlockState state;
-                        if (y <= level.getMinBuildHeight() + 1) {
+                        if (y <= level.getMinY() + 1) {
                             state = Blocks.BEDROCK.defaultBlockState();
                         } else {
                             do {
                                 pos.setY(--y);
                                 state = chunk.getBlockState(pos);
-                            } while (state.getMapColor(level, pos) == MapColor.NONE && y > level.getMinBuildHeight());
-                            if (y > level.getMinBuildHeight() && !state.getFluidState().isEmpty()) {
+                            } while (state.getMapColor(level, pos) == MapColor.NONE && y > level.getMinY());
+                            if (y > level.getMinY() && !state.getFluidState().isEmpty()) {
                                 int bottom = y - 1;
                                 below.set(pos);
                                 BlockState under;
@@ -345,7 +356,7 @@ public final class MapUpdates {
                                     below.setY(bottom--);
                                     under = chunk.getBlockState(below);
                                     depth++;
-                                } while (bottom > level.getMinBuildHeight() && !under.getFluidState().isEmpty());
+                                } while (bottom > level.getMinY() && !under.getFluidState().isEmpty());
                                 if (!state.isFaceSturdy(level, pos, Direction.UP)) {
                                     state = state.getFluidState().createLegacyBlock();
                                 }

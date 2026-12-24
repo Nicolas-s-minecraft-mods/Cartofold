@@ -3,6 +3,7 @@ package io.github.nicolasgoyon.cartofold.tile;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
 import java.util.Arrays;
 import javax.annotation.Nullable;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.material.MapColor;
 
 /**
@@ -89,7 +90,7 @@ public final class TileImage {
                             ? source.height(blockX, northZ) : height;
                     brightness = landBrightness(height - northHeight, cell, checker);
                 }
-                pixels[x + z * size] = MapColor.byId(id).calculateRGBColor(brightness);
+                pixels[x + z * size] = ARGB.toABGR(MapColor.byId(id).calculateARGBColor(brightness));
             }
         }
         return pixels;

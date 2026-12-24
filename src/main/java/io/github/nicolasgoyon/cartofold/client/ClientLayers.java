@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The layers on the client: the layers that the server sent, and the layers that the mods of the client draw. This
@@ -19,8 +19,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class ClientLayers {
     private static final ClientLayers INSTANCE = new ClientLayers();
 
-    private final Map<ResourceLocation, LayerContent> contents = new LinkedHashMap<>();
-    private final Map<ResourceLocation, MapLayerRenderer> renderers = new LinkedHashMap<>();
+    private final Map<Identifier, LayerContent> contents = new LinkedHashMap<>();
+    private final Map<Identifier, MapLayerRenderer> renderers = new LinkedHashMap<>();
     private long version;
     /** The layers of the server in their order, for {@link #version}, or null before the first use. */
     @Nullable
@@ -43,7 +43,7 @@ public final class ClientLayers {
     }
 
     /** Changes some elements of a layer of the server. The client ignores a change of a layer that it does not have. */
-    public synchronized void update(ResourceLocation layer, LayerUpdate update) {
+    public synchronized void update(Identifier layer, LayerUpdate update) {
         LayerContent content = contents.get(layer);
         if (content != null) {
             contents.put(layer, content.apply(update));
@@ -52,7 +52,7 @@ public final class ClientLayers {
     }
 
     /** Removes a layer of the server. */
-    public synchronized void remove(ResourceLocation layer) {
+    public synchronized void remove(Identifier layer) {
         contents.remove(layer);
         version++;
     }

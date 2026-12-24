@@ -5,7 +5,7 @@ import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -73,11 +73,11 @@ public final class LayersScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 16, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
         if (ClientLayers.get().infos().isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("cartofold.layers.none"), width / 2, 48,
+            graphics.centeredText(font, Component.translatable("cartofold.layers.none"), width / 2, 48,
                     0xFFA0A0A0);
         }
     }

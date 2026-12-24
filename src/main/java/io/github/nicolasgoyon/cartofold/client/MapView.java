@@ -1,13 +1,5 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.math.Axis;
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
@@ -20,12 +12,12 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fStack;
 
 /**
  * Draws the map of a dimension in the rectangle of a projection. The minimap, the map of the world and the map frames
@@ -50,7 +42,7 @@ public final class MapView {
      * @param projection the projection of the view
      * @param kind       the kind of the view, for the visibility of the layers
      */
-    public static void render(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
+    public static void render(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
             MapViewKind kind) {
         render(graphics, dimension, projection, kind, layer -> true);
     }
@@ -64,8 +56,8 @@ public final class MapView {
      * @param kind       the kind of the view, for the visibility of the layers
      * @param layers     the layers to draw, among the visible layers
      */
-    public static void render(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
-            MapViewKind kind, Predicate<ResourceLocation> layers) {
+    public static void render(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
+            MapViewKind kind, Predicate<Identifier> layers) {
         render(graphics, ExplorationKey.surface(dimension), projection, kind, layers, null);
     }
 
@@ -81,56 +73,51 @@ public final class MapView {
      * @param labels     the names of the markers, or null for a view with no names. The view adds the names to it, and
      *                   the caller draws them above its own draws.
      */
-    public static void render(GuiGraphics graphics, ExplorationKey slice, MapProjection projection,
-            MapViewKind kind, Predicate<ResourceLocation> layers, @Nullable MapLabels labels) {
+    public static void render(GuiGraphicsExtractor graphics, ExplorationKey slice, MapProjection projection,
+            MapViewKind kind, Predicate<Identifier> layers, @Nullable MapLabels labels) {
         ResourceKey<Level> dimension = slice.dimension();
         int base = projection.level(Minecraft.getInstance().getWindow().getGuiScale());
         int offset = CartofoldClientConfig.RESOLUTION.get().lodOffset();
         graphics.enableScissor((int) Math.floor(projection.x()), (int) Math.floor(projection.y()),
                 (int) Math.ceil(projection.x() + projection.width()),
                 (int) Math.ceil(projection.y() + projection.height()));
-        RenderSystem.enableBlend();
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(projection.screenCenterX(), projection.screenCenterY(), 0);
-        pose.mulPose(Axis.ZP.rotation((float) projection.rotation()));
-        pose.scale((float) projection.scale(), (float) projection.scale(), 1);
-        Matrix4f matrix = pose.last().pose();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate((float) projection.screenCenterX(), (float) projection.screenCenterY());
+        pose.rotate((float) projection.rotation());
+        pose.scale((float) projection.scale(), (float) projection.scale());
+        Matrix3x2f matrix = new Matrix3x2f(pose);
+        pose.popMatrix();
         if (base >= PYRAMID_LEVEL) {
             int level = Math.min(base + offset, TilePos.LEVELS - 1);
             double[] bounds = projection.blockBounds();
             for (TilePos pos : TilePos.covering(level, (int) Math.floor(bounds[0]), (int) Math.floor(bounds[1]),
                     (int) Math.floor(bounds[2]), (int) Math.floor(bounds[3]))) {
-                Optional<ResourceLocation> tile = MapTiles.get().pyramid(slice, pos);
-                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
-                        pos.span()));
+                Optional<Identifier> tile = MapTiles.get().pyramid(slice, pos);
+                tile.ifPresent(location -> quad(graphics, matrix, projection, location, pos.minBlockX(),
+                        pos.minBlockZ(), pos.span()));
             }
             // The regions that the client has now go above: the tiles of the disk can be older.
             for (RegionPos pos : projection.regionsNearCenter(ExplorationRequestPayload.MAX_REGIONS)) {
-                Optional<ResourceLocation> tile = MapTiles.get().live(slice, pos, TileImage.LODS - 1);
-                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
-                        MapRegion.SIZE));
+                Optional<Identifier> tile = MapTiles.get().live(slice, pos, TileImage.LODS - 1);
+                tile.ifPresent(location -> quad(graphics, matrix, projection, location, pos.minBlockX(),
+                        pos.minBlockZ(), MapRegion.SIZE));
             }
         } else {
             int lod = Math.min(base + offset, TileImage.LODS - 1);
             for (RegionPos pos : projection.regions()) {
-                Optional<ResourceLocation> tile = MapTiles.get().tile(slice, pos, lod);
-                tile.ifPresent(location -> quad(matrix, projection, location, pos.minBlockX(), pos.minBlockZ(),
-                        MapRegion.SIZE));
+                Optional<Identifier> tile = MapTiles.get().tile(slice, pos, lod);
+                tile.ifPresent(location -> quad(graphics, matrix, projection, location, pos.minBlockX(),
+                        pos.minBlockZ(), MapRegion.SIZE));
             }
         }
-        pose.popPose();
-        graphics.flush();
         LayerRenderer.render(graphics, dimension, projection, kind, layers, labels);
-        graphics.flush();
-        RenderSystem.disableBlend();
         graphics.disableScissor();
     }
 
     /** Draws a texture on a square of blocks. */
-    private static void quad(Matrix4f matrix, MapProjection projection, ResourceLocation texture, int blockX,
-            int blockZ, int span) {
+    private static void quad(GuiGraphicsExtractor graphics, Matrix3x2f matrix, MapProjection projection,
+            Identifier texture, int blockX, int blockZ, int span) {
         // Each corner comes from its block in doubles, then goes to floats: two tiles next to each other get the same
         // floats on their common side, so no line of pixels stays between them. The offsets are small: the floats keep
         // the precision far from the origin of the world.
@@ -138,12 +125,8 @@ public final class MapView {
         float maxX = (float) ((double) blockX + span - projection.centerX());
         float minZ = (float) (blockZ - projection.centerZ());
         float maxZ = (float) ((double) blockZ + span - projection.centerZ());
-        RenderSystem.setShaderTexture(0, texture);
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.addVertex(matrix, minX, minZ, 0).setUv(0, 0);
-        buffer.addVertex(matrix, minX, maxZ, 0).setUv(0, 1);
-        buffer.addVertex(matrix, maxX, maxZ, 0).setUv(1, 1);
-        buffer.addVertex(matrix, maxX, minZ, 0).setUv(1, 0);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        GuiMesh mesh = GuiMesh.clamped(graphics, texture);
+        mesh.texturedRectangle(matrix, minX, minZ, maxX, maxZ, -1);
+        mesh.submit();
     }
 }

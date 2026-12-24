@@ -5,7 +5,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
@@ -19,7 +19,7 @@ import net.minecraft.world.level.saveddata.maps.MapDecorationType;
  * @param marker the marker of a block. An empty marker tells that the block does not mark a waypoint now (for example
  *               a village that is not active): the use does nothing, and the maps lose the marker.
  */
-public record PaperMarkerSource(ResourceLocation id, Predicate<BlockState> blocks, MarkerFunction marker) {
+public record PaperMarkerSource(Identifier id, Predicate<BlockState> blocks, MarkerFunction marker) {
     /**
      * A marker on a survey map.
      *
@@ -56,7 +56,7 @@ public record PaperMarkerSource(ResourceLocation id, Predicate<BlockState> block
     }
 
     /** A source with one icon for all its markers, and a name for each block. */
-    public static PaperMarkerSource of(ResourceLocation id, Predicate<BlockState> blocks,
+    public static PaperMarkerSource of(Identifier id, Predicate<BlockState> blocks,
             Holder<MapDecorationType> type, NameFunction name) {
         return new PaperMarkerSource(id, blocks,
                 (level, pos) -> name.name(level, pos).map(found -> new Marker(type, found)));

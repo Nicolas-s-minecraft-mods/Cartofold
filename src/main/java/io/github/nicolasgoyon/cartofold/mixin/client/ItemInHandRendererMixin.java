@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.nicolasgoyon.cartofold.client.SurveyMapHands;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapItem;
 import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,10 +30,10 @@ abstract class ItemInHandRendererMixin {
 
     /** Draws a survey map in place of a vanilla map. */
     @Inject(method = "renderMap", at = @At("HEAD"), cancellable = true)
-    private void cartofold$drawSurveyMap(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+    private void cartofold$drawSurveyMap(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
             ItemStack stack, CallbackInfo info) {
         if (stack.getItem() instanceof SurveyMapItem) {
-            SurveyMapHands.render(poseStack, buffer, packedLight, stack);
+            SurveyMapHands.render(poseStack, collector, packedLight, stack);
             info.cancel();
         }
     }

@@ -21,16 +21,18 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -79,7 +81,7 @@ public class MapFrame extends AbstractWidget {
          * @param layer  the identifier of the layer of the marker
          * @param marker the identifier of the marker in its layer
          */
-        void clicked(ResourceLocation layer, String marker);
+        void clicked(Identifier layer, String marker);
     }
 
     /** Handles the clicks on the markers of a frame on the client, and can keep them from the server. */
@@ -93,13 +95,13 @@ public class MapFrame extends AbstractWidget {
          * @return true to keep the click on the client: the server gets no {@link
          *     io.github.nicolasgoyon.cartofold.api.MarkerClickEvent}
          */
-        boolean clicked(ResourceLocation layer, String marker);
+        boolean clicked(Identifier layer, String marker);
     }
 
     private final WorldMapState state;
     @Nullable
     private ResourceKey<Level> dimension;
-    private Predicate<ResourceLocation> layers = layer -> true;
+    private Predicate<Identifier> layers = layer -> true;
     private boolean interactive = true;
     private boolean showPlayer = true;
     private boolean showWaypoints = true;
@@ -184,7 +186,7 @@ public class MapFrame extends AbstractWidget {
     }
 
     /** Shows only the layers that the filter accepts, among the layers that the player shows. */
-    public MapFrame layers(Predicate<ResourceLocation> filter) {
+    public MapFrame layers(Predicate<Identifier> filter) {
         this.layers = filter;
         return this;
     }
@@ -278,7 +280,7 @@ public class MapFrame extends AbstractWidget {
      * @param layer  the identifier of the layer of the marker
      * @param marker the identifier of the marker in its layer
      */
-    public MapFrame select(ResourceLocation layer, String marker) {
+    public MapFrame select(Identifier layer, String marker) {
         selected.clear();
         selected.add(new MapLabels.Key(layer, marker));
         return this;
@@ -291,19 +293,19 @@ public class MapFrame extends AbstractWidget {
      * @param layer  the identifier of the layer of the marker
      * @param marker the identifier of the marker in its layer
      */
-    public MapFrame addSelection(ResourceLocation layer, String marker) {
+    public MapFrame addSelection(Identifier layer, String marker) {
         selected.add(new MapLabels.Key(layer, marker));
         return this;
     }
 
     /** Removes a marker from the selection. */
-    public MapFrame removeSelection(ResourceLocation layer, String marker) {
+    public MapFrame removeSelection(Identifier layer, String marker) {
         selected.remove(new MapLabels.Key(layer, marker));
         return this;
     }
 
     /** True if a marker is in the selection. */
-    public boolean isSelected(ResourceLocation layer, String marker) {
+    public boolean isSelected(Identifier layer, String marker) {
         return selected.contains(new MapLabels.Key(layer, marker));
     }
 
@@ -326,7 +328,7 @@ public class MapFrame extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         ResourceKey<Level> shown = shownDimension();
         LocalPlayer player = Minecraft.getInstance().player;
         if (shown == null || player == null) {
@@ -345,10 +347,8 @@ public class MapFrame extends AbstractWidget {
         if (background != null) {
             graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
             background.accept(new LayerRenderContext(graphics, projection, shown, MapViewKind.FRAME));
-            graphics.flush();
             graphics.disableScissor();
         }
-        graphics.flush();
         MapLabels labels = new MapLabels(isHovered() ? markerAt(mouseX, mouseY).map(LayerRenderer.Hit::key)
                 .orElse(null) : null, selected);
         MapView.render(graphics, key, projection, MapViewKind.FRAME, layers, labels);
@@ -364,7 +364,7 @@ public class MapFrame extends AbstractWidget {
         }
         graphics.disableScissor();
         if (isHovered()) {
-            graphics.renderComponentTooltip(Minecraft.getInstance().font, LayerRenderer.tooltipAt(shown, projection,
+            graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, LayerRenderer.tooltipAt(shown, projection,
                     MapViewKind.FRAME, layers, mouseX, mouseY), mouseX, mouseY);
         }
     }
@@ -376,17 +376,19 @@ public class MapFrame extends AbstractWidget {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY, int button) {
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (!interactive) {
             return;
         }
         pressed = true;
-        pressX = mouseX;
-        pressY = mouseY;
+        pressX = event.x();
+        pressY = event.y();
     }
 
     @Override
-    public void onRelease(double mouseX, double mouseY) {
+    public void onRelease(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         boolean click = pressed && Math.hypot(mouseX - pressX, mouseY - pressY) <= CLICK_DISTANCE;
         pressed = false;
         if (!click) {
@@ -403,13 +405,15 @@ public class MapFrame extends AbstractWidget {
         if (!kept && shown != null) {
             // The nearest clickable marker: a marker with no click near the mouse does not take the click.
             LayerRenderer.clickableMarkerAt(shown, projection(), MapViewKind.FRAME, layers, mouseX, mouseY).ifPresent(
-                    found -> PacketDistributor.sendToServer(new MarkerClickPayload(found.layer(), found.marker()
+                    found -> ClientPacketDistributor.sendToServer(new MarkerClickPayload(found.layer(), found.marker()
                             .id())));
         }
     }
 
     @Override
-    protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
+    protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         if (interactive) {
             pressed = pressed && Math.hypot(mouseX - pressX, mouseY - pressY) <= CLICK_DISTANCE;
             state.drag(dragX, dragY);
@@ -433,10 +437,11 @@ public class MapFrame extends AbstractWidget {
      * A screen gives the focus to the frame with a click on the frame, or with Tab.
      */
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         if (!interactive || !isFocused()) {
             return false;
         }
+        int keyCode = event.key();
         double step = Math.min(width, height) * KEY_MOVE;
         switch (keyCode) {
             case GLFW.GLFW_KEY_LEFT -> state.drag(step, 0);

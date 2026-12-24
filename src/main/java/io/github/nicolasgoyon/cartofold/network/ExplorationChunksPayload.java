@@ -16,7 +16,7 @@ import java.util.zip.InflaterInputStream;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: the map data of explored chunks of a slice of a dimension. The chunks are compressed together.
@@ -30,7 +30,7 @@ public record ExplorationChunksPayload(ExplorationKey key, List<Chunk> chunks)
     public static final int MAX_CHUNKS = 256;
 
     public static final Type<ExplorationChunksPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "exploration_chunks"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "exploration_chunks"));
 
     /**
      * The map data of a chunk.

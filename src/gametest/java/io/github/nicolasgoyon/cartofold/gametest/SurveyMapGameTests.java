@@ -7,36 +7,34 @@ import io.github.nicolasgoyon.cartofold.paper.SurveyMapData;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapId;
 import io.github.nicolasgoyon.cartofold.paper.SurveyMapItem;
 import java.util.UUID;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests for the survey map items (see {@link SurveyMapItem}). */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class SurveyMapGameTests {
     private SurveyMapGameTests() {
     }
 
     /** The game has the recipe of the empty survey map. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void recipeGivesTheEmptySurveyMap(GameTestHelper helper) {
-        helper.assertTrue(helper.getLevel().getRecipeManager()
-                .byKey(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "empty_survey_map")).isPresent(),
+        helper.assertTrue(helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE,
+                Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "empty_survey_map"))).isPresent(),
                 "The recipe of the empty survey map must exist");
         helper.succeed();
     }
 
     /** A use of an empty survey map gives a survey map around the player, with new data. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void emptySurveyMapGivesAMapAroundThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_maps"));
@@ -45,8 +43,10 @@ public final class SurveyMapGameTests {
                 helper.getBounds().minY, helper.getBounds().minZ)));
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(CartofoldItems.EMPTY_SURVEY_MAP.get()));
 
-        ItemStack map = player.getItemInHand(InteractionHand.MAIN_HAND).use(level, player, InteractionHand.MAIN_HAND)
-                .getObject();
+        InteractionResult result = player.getItemInHand(InteractionHand.MAIN_HAND).use(level, player,
+                InteractionHand.MAIN_HAND);
+        ItemStack map = result instanceof InteractionResult.Success success
+                && success.heldItemTransformedTo() != null ? success.heldItemTransformedTo() : ItemStack.EMPTY;
 
         SurveyMapId id = SurveyMapItem.id(map);
         helper.assertTrue(map.is(CartofoldItems.SURVEY_MAP.get()) && id != null, "The use gives a survey map: " + map);
@@ -62,7 +62,7 @@ public final class SurveyMapGameTests {
      * A map of a target has the target at its center with a marker, and the name of the target. The check of the markers
      * keeps the marker, a move keeps it in the area, and the mod can remove it.
      */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void targetMapPointsToItsTarget(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         net.minecraft.core.BlockPos target = helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1));
