@@ -11,8 +11,8 @@
 [![Modrinth](https://img.shields.io/modrinth/dt/fmrNNS3n?logo=modrinth&label=modrinth)](https://modrinth.com/project/cartofold)
 [![CurseForge](https://img.shields.io/curseforge/dt/1823712?logo=curseforge&label=curseforge)](https://www.curseforge.com/projects/1823712)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-795548)](https://nicolas-s-minecraft-mods.github.io/Cartofold/)
-![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-62B47A)
-![NeoForge](https://img.shields.io/badge/NeoForge-21.1-E68C37)
+![Minecraft 26.1.2](https://img.shields.io/badge/Minecraft-26.1.2-62B47A)
+![NeoForge](https://img.shields.io/badge/NeoForge-26.1-E68C37)
 [![License: MIT](https://img.shields.io/github/license/Nicolas-s-minecraft-mods/Cartofold)](LICENSE)
 
 </div>

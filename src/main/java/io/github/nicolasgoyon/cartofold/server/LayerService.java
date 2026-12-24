@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -63,8 +63,8 @@ public final class LayerService {
     private static LayerService instance;
 
     private final MinecraftServer server;
-    private final Map<ResourceLocation, LayerContent> global = new LinkedHashMap<>();
-    private final Map<UUID, Map<ResourceLocation, LayerContent>> players = new HashMap<>();
+    private final Map<Identifier, LayerContent> global = new LinkedHashMap<>();
+    private final Map<UUID, Map<Identifier, LayerContent>> players = new HashMap<>();
     /** The chunks with new map data since the last refresh, for each dimension. */
     private final Map<ResourceKey<Level>, LongOpenHashSet> newChunks = new HashMap<>();
 
@@ -107,7 +107,7 @@ public final class LayerService {
     /** Receives a click on a marker from a client. */
     public static void onMarkerClick(MarkerClickPayload payload, IPayloadContext context) {
         if (instance != null && context.player() instanceof ServerPlayer player
-                && instance.clicks.allow(player.getUUID(), player.server.overworld().getGameTime())) {
+                && instance.clicks.allow(player.getUUID(), player.level().getServer().overworld().getGameTime())) {
             instance.click(player, payload.layer(), payload.marker());
         }
     }
@@ -131,14 +131,14 @@ public final class LayerService {
      * True if a player shows the layer for all the players, or no layer with this identifier. A layer of one player
      * replaces the layer for all the players: the changes of the layer for all the players do not reach it.
      */
-    private boolean hasGlobal(ServerPlayer player, ResourceLocation layer, @Nullable LayerContent global) {
-        Map<ResourceLocation, LayerContent> layers = players.get(player.getUUID());
+    private boolean hasGlobal(ServerPlayer player, Identifier layer, @Nullable LayerContent global) {
+        Map<Identifier, LayerContent> layers = players.get(player.getUUID());
         LayerContent current = layers == null ? null : layers.get(layer);
         return current == null || current == global;
     }
 
     /** Changes some elements of a layer for all the players that have this layer. */
-    public void updateGlobal(ResourceLocation layer, LayerUpdate update) {
+    public void updateGlobal(Identifier layer, LayerUpdate update) {
         LayerContent content = global.get(layer);
         if (content == null) {
             return;
@@ -147,7 +147,7 @@ public final class LayerService {
         global.put(layer, next);
         LayerUpdatePayload payload = null;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            Map<ResourceLocation, LayerContent> layers = players.get(player.getUUID());
+            Map<Identifier, LayerContent> layers = players.get(player.getUUID());
             // A layer of one player replaces the layer for all the players: it does not get the change.
             if (layers != null && layers.get(layer) == content) {
                 layers.put(layer, next);
@@ -160,7 +160,7 @@ public final class LayerService {
     }
 
     /** Removes a layer for all the players. */
-    public void removeGlobal(ResourceLocation layer) {
+    public void removeGlobal(Identifier layer) {
         LayerContent old = global.remove(layer);
         if (old != null) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -182,8 +182,8 @@ public final class LayerService {
     }
 
     /** Changes some elements of a layer for one player. */
-    public void update(ServerPlayer player, ResourceLocation layer, LayerUpdate update) {
-        Map<ResourceLocation, LayerContent> layers = players.get(player.getUUID());
+    public void update(ServerPlayer player, Identifier layer, LayerUpdate update) {
+        Map<Identifier, LayerContent> layers = players.get(player.getUUID());
         LayerContent content = layers == null ? null : layers.get(layer);
         if (content != null) {
             layers.put(layer, content.apply(update));
@@ -192,15 +192,15 @@ public final class LayerService {
     }
 
     /** Removes a layer for one player. */
-    public void remove(ServerPlayer player, ResourceLocation layer) {
-        Map<ResourceLocation, LayerContent> layers = players.get(player.getUUID());
+    public void remove(ServerPlayer player, Identifier layer) {
+        Map<Identifier, LayerContent> layers = players.get(player.getUUID());
         if (layers != null && layers.remove(layer) != null) {
             distribute(player, new LayerRemovePayload(layer));
         }
     }
 
     /** The content of a layer that a player has, or empty. */
-    public Optional<LayerContent> layer(UUID player, ResourceLocation layer) {
+    public Optional<LayerContent> layer(UUID player, Identifier layer) {
         return Optional.ofNullable(players.getOrDefault(player, Map.of()).get(layer));
     }
 
@@ -209,7 +209,7 @@ public final class LayerService {
      *
      * @return true if the event was posted
      */
-    public boolean click(ServerPlayer player, ResourceLocation layer, String markerId) {
+    public boolean click(ServerPlayer player, Identifier layer, String markerId) {
         Optional<MapMarker> marker = layer(player.getUUID(), layer).flatMap(content -> content.marker(markerId))
                 .filter(MapMarker::clickable);
         marker.ifPresent(found -> NeoForge.EVENT_BUS.post(new MarkerClickEvent(player, layer, found)));
@@ -218,7 +218,7 @@ public final class LayerService {
 
     /** Records a chunk with new map data: the areas with a grey part that contain it go again to the players. */
     public void chunkKnown(ResourceKey<Level> dimension, ChunkPos chunk) {
-        newChunks.computeIfAbsent(dimension, key -> new LongOpenHashSet()).add(chunk.toLong());
+        newChunks.computeIfAbsent(dimension, key -> new LongOpenHashSet()).add(chunk.pack());
     }
 
     /** Sends again the areas with a grey part that contain a chunk with new map data. */
@@ -230,7 +230,7 @@ public final class LayerService {
         newChunks.clear();
         IdentityHashMap<ChunkArea, ChunkArea> resolved = new IdentityHashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            Map<ResourceLocation, LayerContent> layers = players.get(player.getUUID());
+            Map<Identifier, LayerContent> layers = players.get(player.getUUID());
             if (layers == null) {
                 continue;
             }

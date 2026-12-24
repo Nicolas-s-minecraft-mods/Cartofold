@@ -20,9 +20,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -106,7 +106,7 @@ public final class WaypointService {
      * server keeps the value that it has.
      */
     public void apply(ServerPlayer player, WaypointActionPayload payload) {
-        if (!limiter.allow(player.getUUID(), player.server.overworld().getGameTime())) {
+        if (!limiter.allow(player.getUUID(), player.level().getServer().overworld().getGameTime())) {
             return;
         }
         List<Waypoint> waypoints = waypoints(player.getUUID());
@@ -115,7 +115,7 @@ public final class WaypointService {
             return;
         }
         Waypoint waypoint = payload.waypoint();
-        if (!player.server.levelKeys().contains(waypoint.dimension())) {
+        if (!player.level().getServer().levelKeys().contains(waypoint.dimension())) {
             return;
         }
         boolean death = waypoints.stream().anyMatch(old -> old.id().equals(waypoint.id()) && old.death());

@@ -42,7 +42,7 @@ public final class SurveyMapExploration {
      * @param data   the data of the map
      */
     public static void update(ServerPlayer player, SurveyMapData data) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         if (data.locked() || !level.dimension().equals(data.dimension())) {
             return;
         }

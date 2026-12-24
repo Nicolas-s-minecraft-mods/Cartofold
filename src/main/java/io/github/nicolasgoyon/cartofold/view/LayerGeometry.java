@@ -22,7 +22,7 @@ public final class LayerGeometry {
      * The chunks of an area as rows: each row is a run of chunks next to each other on X, with the same Z. A large
      * area has much fewer rows than chunks, so the fill of the area needs much fewer quads.
      *
-     * @param chunks the chunks of the area, as {@link ChunkPos#toLong()}
+     * @param chunks the chunks of the area, as {@link ChunkPos#pack()}
      * @return the rows, as groups of three values: the Z of the chunks, the X of the first chunk and the X of the last
      *         chunk; the rows go from the north to the south, then from the west to the east
      */
@@ -87,7 +87,7 @@ public final class LayerGeometry {
     /**
      * The sides of the chunks of an area that have no chunk of the area on the other side: the border of the area.
      *
-     * @param chunks the chunks of the area, as {@link ChunkPos#toLong()}
+     * @param chunks the chunks of the area, as {@link ChunkPos#pack()}
      * @param bounds the box of blocks to keep (minimum X, minimum Z, maximum X, maximum Z): the sides of the chunks
      *               out of this box are not in the result
      * @return the sides, as the X and the Z of their two ends, in blocks
@@ -102,16 +102,16 @@ public final class LayerGeometry {
             if (minX + 16 < bounds[0] || minX > bounds[2] || minZ + 16 < bounds[1] || minZ > bounds[3]) {
                 return;
             }
-            if (!chunks.contains(ChunkPos.asLong(chunkX, chunkZ - 1))) {
+            if (!chunks.contains(ChunkPos.pack(chunkX, chunkZ - 1))) {
                 sides.add(new int[] {minX, minZ, minX + 16, minZ});
             }
-            if (!chunks.contains(ChunkPos.asLong(chunkX, chunkZ + 1))) {
+            if (!chunks.contains(ChunkPos.pack(chunkX, chunkZ + 1))) {
                 sides.add(new int[] {minX, minZ + 16, minX + 16, minZ + 16});
             }
-            if (!chunks.contains(ChunkPos.asLong(chunkX - 1, chunkZ))) {
+            if (!chunks.contains(ChunkPos.pack(chunkX - 1, chunkZ))) {
                 sides.add(new int[] {minX, minZ, minX, minZ + 16});
             }
-            if (!chunks.contains(ChunkPos.asLong(chunkX + 1, chunkZ))) {
+            if (!chunks.contains(ChunkPos.pack(chunkX + 1, chunkZ))) {
                 sides.add(new int[] {minX + 16, minZ, minX + 16, minZ + 16});
             }
         });

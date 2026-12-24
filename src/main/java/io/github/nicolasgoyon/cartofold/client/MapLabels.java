@@ -7,9 +7,9 @@ import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The names of the markers of one draw of a map. The views add the names, then {@link #draw} shows them above all the
@@ -21,7 +21,7 @@ public final class MapLabels {
     private static final int COLOR = 0xFFFFFFFF;
 
     /** A marker of a layer. */
-    public record Key(ResourceLocation layer, String marker) {
+    public record Key(Identifier layer, String marker) {
     }
 
     private record Label(Component name, double x, double y) {
@@ -45,12 +45,12 @@ public final class MapLabels {
     }
 
     /** True if a marker is a selected marker. */
-    public boolean selected(ResourceLocation layer, String marker) {
+    public boolean selected(Identifier layer, String marker) {
         return selected.contains(new Key(layer, marker));
     }
 
     /** Adds the name of a marker of a layer, with its center at the top of the point. */
-    public void add(ResourceLocation layer, String marker, Component name, double x, double y) {
+    public void add(Identifier layer, String marker, Component name, double x, double y) {
         Key key = new Key(layer, marker);
         add(name, x, y, Objects.equals(key, hovered) || selected.contains(key));
     }
@@ -67,7 +67,7 @@ public final class MapLabels {
     }
 
     /** Draws the names. */
-    public void draw(GuiGraphics graphics, Font font) {
+    public void draw(GuiGraphicsExtractor graphics, Font font) {
         double scale = CartofoldClientConfig.markerSizes().name();
         double height = font.lineHeight * scale;
         LabelLayout layout = new LabelLayout();
@@ -85,11 +85,11 @@ public final class MapLabels {
     }
 
     /** Draws a name at its point, with no rounding: the name stays under its marker when the map moves. */
-    private static void drawName(GuiGraphics graphics, Font font, Label label, double scale) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(label.x(), label.y(), 0);
-        graphics.pose().scale((float) scale, (float) scale, 1);
-        graphics.drawCenteredString(font, label.name(), 0, 0, COLOR);
-        graphics.pose().popPose();
+    private static void drawName(GuiGraphicsExtractor graphics, Font font, Label label, double scale) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) label.x(), (float) label.y());
+        graphics.pose().scale((float) scale, (float) scale);
+        graphics.centeredText(font, label.name(), 0, 0, COLOR);
+        graphics.pose().popMatrix();
     }
 }

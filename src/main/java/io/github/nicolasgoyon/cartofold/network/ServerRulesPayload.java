@@ -5,7 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: the rules of the server for the maps. The server sends them when the player joins, and after a
@@ -17,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record ServerRulesPayload(int entities, boolean sameTeamOnly) implements CustomPacketPayload {
     public static final Type<ServerRulesPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "server_rules"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "server_rules"));
 
     public static final StreamCodec<ByteBuf, ServerRulesPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ServerRulesPayload::entities,

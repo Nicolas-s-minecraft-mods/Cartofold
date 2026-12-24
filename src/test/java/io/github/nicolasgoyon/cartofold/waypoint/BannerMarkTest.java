@@ -12,17 +12,17 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 class BannerMarkTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
     private static final ResourceKey<Level> NETHER =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("the_nether"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("the_nether"));
     private static final BlockPos POS = new BlockPos(1, 64, 2);
 
     @Test
@@ -31,7 +31,7 @@ class BannerMarkTest {
 
         MapMarker marker = new BannerMark(OVERWORLD, POS, DyeColor.LIGHT_BLUE, Optional.of(name)).marker();
 
-        assertEquals(ResourceLocation.withDefaultNamespace("textures/map/decorations/light_blue_banner.png"),
+        assertEquals(Identifier.withDefaultNamespace("textures/map/decorations/light_blue_banner.png"),
                 marker.icon().orElseThrow());
         assertEquals(Optional.of(name), marker.tooltip());
         assertEquals(name, marker.name());

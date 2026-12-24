@@ -19,9 +19,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -98,7 +98,7 @@ public final class ClientMapCache {
         if (LOADING.add(id)) {
             Path file = file(base, key, pos);
             // A write of this file that runs now ends before the read. The read reports its end in the store.
-            var unused = WRITES.getOrDefault(file, CompletableFuture.completedFuture(null))
+            var _ = WRITES.getOrDefault(file, CompletableFuture.completedFuture(null))
                     .thenApplyAsync(ignored -> read(file, pos).map(region -> new Read(region,
                             DiskTiles.stale(key, region))), Util.ioPool())
                     .whenComplete((region, error) -> Minecraft.getInstance().execute(() -> {
@@ -160,7 +160,7 @@ public final class ClientMapCache {
 
     /** The folder of a slice. A dimension with ".." in its identifier cannot reach a folder out of the cache. */
     private static Path slice(Path base, ExplorationKey key) {
-        ResourceLocation id = key.dimension().location();
+        Identifier id = key.dimension().identifier();
         Path slice = base.resolve(id.getNamespace()).resolve(id.getPath())
                 .resolve(key.slice().surface() ? "surface" : key.slice().folder());
         if (!slice.normalize().startsWith(base.normalize())) {

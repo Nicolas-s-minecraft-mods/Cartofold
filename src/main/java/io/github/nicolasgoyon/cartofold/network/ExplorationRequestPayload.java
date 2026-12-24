@@ -13,8 +13,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 /**
@@ -78,7 +78,7 @@ public record ExplorationRequestPayload(ResourceKey<Level> dimension, List<Slice
     public static final int MAX_REGIONS = 128;
 
     public static final Type<ExplorationRequestPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "exploration_request"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "exploration_request"));
 
     private static final StreamCodec<FriendlyByteBuf, RegionPos> REGION_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, RegionPos::x,

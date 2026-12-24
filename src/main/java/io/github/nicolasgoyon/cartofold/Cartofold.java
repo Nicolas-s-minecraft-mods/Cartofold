@@ -18,7 +18,7 @@ import io.github.nicolasgoyon.cartofold.server.ServerRules;
 import io.github.nicolasgoyon.cartofold.server.WaypointService;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.saveddata.maps.MapBanner;
@@ -36,7 +36,7 @@ public final class Cartofold {
     public static final String MOD_ID = "cartofold";
     public static final Logger LOGGER = LogUtils.getLogger();
     /** The source of the banners on the survey maps. */
-    public static final ResourceLocation BANNER_SOURCE = ResourceLocation.fromNamespaceAndPath(MOD_ID, "banner");
+    public static final Identifier BANNER_SOURCE = Identifier.fromNamespaceAndPath(MOD_ID, "banner");
 
     public Cartofold(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, CartofoldClientConfig.SPEC);
@@ -74,10 +74,11 @@ public final class Cartofold {
         NeoForge.EVENT_BUS.addListener(SurveyMapSync::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(SurveyMapSync::onPlayerLoggedOut);
         CartofoldItems.register(modEventBus);
+        MapUpdates.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(MapUpdates::onServerTick);
         NeoForge.EVENT_BUS.addListener(MapUpdates::onServerStopped);
         CartofoldMapDecorations.register(modEventBus);
-        PaperMapMarkers.register(PaperMarkerSource.of(ResourceLocation.fromNamespaceAndPath(MOD_ID, "lodestone"),
+        PaperMapMarkers.register(PaperMarkerSource.of(Identifier.fromNamespaceAndPath(MOD_ID, "lodestone"),
                 state -> state.is(Blocks.LODESTONE), CartofoldMapDecorations.WAYPOINT,
                 (level, pos) -> Optional.of(Blocks.LODESTONE.getName())));
         PaperMapMarkers.register(new PaperMarkerSource(BANNER_SOURCE,

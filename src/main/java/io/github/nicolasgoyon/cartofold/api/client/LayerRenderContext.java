@@ -2,7 +2,7 @@ package io.github.nicolasgoyon.cartofold.api.client;
 
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.view.MapProjection;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
@@ -14,6 +14,6 @@ import net.minecraft.world.level.Level;
  * @param dimension  the dimension of the view
  * @param kind       the kind of the view
  */
-public record LayerRenderContext(GuiGraphics graphics, MapProjection projection, ResourceKey<Level> dimension,
+public record LayerRenderContext(GuiGraphicsExtractor graphics, MapProjection projection, ResourceKey<Level> dimension,
         MapViewKind kind) {
 }

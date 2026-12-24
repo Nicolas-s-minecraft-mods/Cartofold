@@ -1,6 +1,6 @@
 {
   "fml.menu.mods.info.description.cartofold": "One map engine for the minimap, the world map, the paper maps and the maps of the other mods.",
-  "key.categories.cartofold": "Cartofold",
+  "key.category.cartofold.maps": "Cartofold",
   "key.cartofold.toggle_minimap": "Show or hide the minimap",
   "key.cartofold.zoom_in": "Zoom in the minimap",
   "key.cartofold.zoom_out": "Zoom out the minimap",

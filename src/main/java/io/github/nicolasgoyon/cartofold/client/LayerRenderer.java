@@ -1,12 +1,5 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.cartofold.api.ChunkArea;
 import io.github.nicolasgoyon.cartofold.api.LayerContent;
 import io.github.nicolasgoyon.cartofold.api.LayerInfo;
@@ -35,15 +28,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
 
 /** Draws the layers in the map views, and finds the marker and the area under the mouse. */
 public final class LayerRenderer {
@@ -62,7 +54,7 @@ public final class LayerRenderer {
     }
 
     /** A marker of a layer. */
-    public record Hit(ResourceLocation layer, MapMarker marker) {
+    public record Hit(Identifier layer, MapMarker marker) {
         /** The key of the marker in the names of a map. */
         public MapLabels.Key key() {
             return new MapLabels.Key(layer, marker.id());
@@ -84,8 +76,8 @@ public final class LayerRenderer {
      * @param layers the layers to draw, among the visible layers
      * @param labels the names of the markers, or null for a view with no names
      */
-    public static void render(GuiGraphics graphics, ResourceKey<Level> dimension, MapProjection projection,
-            MapViewKind kind, Predicate<ResourceLocation> layers, @Nullable MapLabels labels) {
+    public static void render(GuiGraphicsExtractor graphics, ResourceKey<Level> dimension, MapProjection projection,
+            MapViewKind kind, Predicate<Identifier> layers, @Nullable MapLabels labels) {
         record Entry(int order, Runnable draw) {
         }
         forgetOldShapes();
@@ -132,12 +124,12 @@ public final class LayerRenderer {
         }
     }
 
-    private static void drawContent(GuiGraphics graphics, LayerContent content, ResourceKey<Level> dimension,
+    private static void drawContent(GuiGraphicsExtractor graphics, LayerContent content, ResourceKey<Level> dimension,
             MapProjection projection, @Nullable MapLabels labels, Explored explored) {
         boolean onlyExplored = content.info().onlyExplored();
         double[] bounds = projection.blockBounds();
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
+        Matrix3x2f matrix = new Matrix3x2f(graphics.pose());
+        GuiMesh mesh = GuiMesh.colored(graphics);
         for (ChunkArea area : content.areas()) {
             if (!area.dimension().equals(dimension)) {
                 continue;
@@ -152,7 +144,7 @@ public final class LayerRenderer {
                 if (minX > maxX || minZ + 16 < bounds[1] || minZ > bounds[3]) {
                     continue;
                 }
-                MapShapes.quad(buffer, matrix, projection.toScreen(minX, minZ), projection.toScreen(maxX, minZ),
+                MapShapes.quad(mesh, matrix, projection.toScreen(minX, minZ), projection.toScreen(maxX, minZ),
                         projection.toScreen(maxX, minZ + 16), projection.toScreen(minX, minZ + 16), area.fillColor());
             }
             int[] greyRows = shape.greyRows;
@@ -164,7 +156,7 @@ public final class LayerRenderer {
                 if (minX > maxX || minZ + 16 < bounds[1] || minZ > bounds[3]) {
                     continue;
                 }
-                MapShapes.quad(buffer, matrix, projection.toScreen(minX, minZ), projection.toScreen(maxX, minZ),
+                MapShapes.quad(mesh, matrix, projection.toScreen(minX, minZ), projection.toScreen(maxX, minZ),
                         projection.toScreen(maxX, minZ + 16), projection.toScreen(minX, minZ + 16), grey);
             }
             for (int[] side : shape.sides) {
@@ -175,7 +167,7 @@ public final class LayerRenderer {
                 if (fromX > toX || fromZ > toZ) {
                     continue;
                 }
-                MapShapes.line(buffer, matrix, projection.toScreen(fromX, fromZ), projection.toScreen(toX, toZ),
+                MapShapes.line(mesh, matrix, projection.toScreen(fromX, fromZ), projection.toScreen(toX, toZ),
                         BORDER_WIDTH, area.borderColor());
             }
         }
@@ -189,17 +181,17 @@ public final class LayerRenderer {
                 if (onlyExplored && !explored.block(from) && !explored.block(to)) {
                     continue;
                 }
-                MapShapes.line(buffer, matrix, projection.toScreen(from.getX() + 0.5, from.getZ() + 0.5),
+                MapShapes.line(mesh, matrix, projection.toScreen(from.getX() + 0.5, from.getZ() + 0.5),
                         projection.toScreen(to.getX() + 0.5, to.getZ() + 0.5), line.width(), line.color());
             }
         }
-        MapShapes.draw(buffer);
+        mesh.submit();
         MarkerSizes sizes = CartofoldClientConfig.markerSizes();
         // A marker out of the view, with its icon and its selection, is not visible: it needs no draw.
         double margin = Math.max(sizes.icon(), sizes.diamond() * 6) + sizes.selection() + 2;
         float diamond = (float) sizes.diamond();
-        BufferBuilder diamonds = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
-        Map<ResourceLocation, List<Icon>> icons = new LinkedHashMap<>();
+        GuiMesh diamonds = GuiMesh.colored(graphics);
+        Map<Identifier, List<Icon>> icons = new LinkedHashMap<>();
         for (MapMarker marker : content.markers()) {
             if (!marker.dimension().equals(dimension) || (onlyExplored && !explored.block(marker.pos()))) {
                 continue;
@@ -216,15 +208,15 @@ public final class LayerRenderer {
                 icons.computeIfAbsent(marker.icon().get(), key -> new ArrayList<>())
                         .add(new Icon((float) point[0], (float) point[1], 0xFF000000 | color));
             } else {
-                MapShapes.marker(diamonds, new Matrix4f(matrix).translate((float) point[0], (float) point[1], 0)
-                        .scale(diamond, diamond, 1), marker.color(), false, 1);
+                MapShapes.marker(diamonds, new Matrix3x2f(matrix).translate((float) point[0], (float) point[1])
+                        .scale(diamond, diamond), marker.color(), false, 1);
             }
             if (labels != null && projection.contains(point[0], point[1])) {
                 labels.add(content.info().id(), marker.id(), marker.name(), point[0], point[1] + sizes.nameOffset());
             }
         }
-        MapShapes.draw(diamonds);
-        drawIcons(matrix, icons, (float) sizes.icon() / 2);
+        diamonds.submit();
+        drawIcons(graphics, matrix, icons, (float) sizes.icon() / 2);
     }
 
     /** An icon of a marker to draw: its point on the screen and its color, in ARGB. */
@@ -232,28 +224,16 @@ public final class LayerRenderer {
     }
 
     /** Draws the icons of the markers, in one draw for each texture. */
-    private static void drawIcons(Matrix4f matrix, Map<ResourceLocation, List<Icon>> icons, float half) {
-        if (icons.isEmpty()) {
-            return;
-        }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+    private static void drawIcons(GuiGraphicsExtractor graphics, Matrix3x2f matrix, Map<Identifier, List<Icon>> icons,
+            float half) {
         icons.forEach((texture, entries) -> {
-            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
-                    DefaultVertexFormat.POSITION_TEX_COLOR);
+            GuiMesh mesh = GuiMesh.textured(graphics, texture);
             for (Icon icon : entries) {
                 // The point has no rounding: the icon stays on its pixel of the map.
-                buffer.addVertex(matrix, icon.x() - half, icon.y() - half, 0).setUv(0, 0).setColor(icon.color());
-                buffer.addVertex(matrix, icon.x() - half, icon.y() + half, 0).setUv(0, 1).setColor(icon.color());
-                buffer.addVertex(matrix, icon.x() + half, icon.y() + half, 0).setUv(1, 1).setColor(icon.color());
-                buffer.addVertex(matrix, icon.x() + half, icon.y() - half, 0).setUv(1, 0).setColor(icon.color());
+                mesh.texturedRectangle(matrix, icon.x() - half, icon.y() - half, icon.x() + half, icon.y() + half,
+                        icon.color());
             }
-            MeshData mesh = buffer.build();
-            if (mesh != null) {
-                RenderSystem.setShaderTexture(0, texture);
-                BufferUploader.drawWithShader(mesh);
-            }
+            mesh.submit();
         });
     }
 
@@ -369,18 +349,18 @@ public final class LayerRenderer {
 
     /** The visible marker of the layers of a dimension at a point of the screen, or empty. */
     public static Optional<Hit> markerAt(ResourceKey<Level> dimension, MapProjection projection, MapViewKind kind,
-            Predicate<ResourceLocation> layers, double screenX, double screenY) {
+            Predicate<Identifier> layers, double screenX, double screenY) {
         return markerAt(dimension, projection, kind, layers, screenX, screenY, marker -> true);
     }
 
     /** The visible clickable marker of the layers of a dimension at a point of the screen, or empty. */
     public static Optional<Hit> clickableMarkerAt(ResourceKey<Level> dimension, MapProjection projection,
-            MapViewKind kind, Predicate<ResourceLocation> layers, double screenX, double screenY) {
+            MapViewKind kind, Predicate<Identifier> layers, double screenX, double screenY) {
         return markerAt(dimension, projection, kind, layers, screenX, screenY, MapMarker::clickable);
     }
 
     private static Optional<Hit> markerAt(ResourceKey<Level> dimension, MapProjection projection, MapViewKind kind,
-            Predicate<ResourceLocation> layers, double screenX, double screenY, Predicate<MapMarker> filter) {
+            Predicate<Identifier> layers, double screenX, double screenY, Predicate<MapMarker> filter) {
         Hit best = null;
         double bestDistance = CartofoldClientConfig.markerSizes().hit();
         Explored explored = new Explored(dimension);
@@ -409,7 +389,7 @@ public final class LayerRenderer {
      * highest layer comes first. In a layer, the last area comes first.
      */
     public static Optional<ChunkArea> areaAt(ResourceKey<Level> dimension, MapProjection projection, MapViewKind kind,
-            Predicate<ResourceLocation> layers, double screenX, double screenY) {
+            Predicate<Identifier> layers, double screenX, double screenY) {
         double[] block = projection.toBlock(screenX, screenY);
         int chunkX = (int) Math.floor(block[0]) >> 4;
         int chunkZ = (int) Math.floor(block[1]) >> 4;
@@ -433,7 +413,7 @@ public final class LayerRenderer {
     /** True if the views show a chunk of an area: in its colors or in grey. */
     private static boolean shows(ChunkArea area, int chunkX, int chunkZ, Explored explored) {
         if (area.greyUnexplored()) {
-            return explored.chunk(chunkX, chunkZ) || area.knownChunks().contains(ChunkPos.asLong(chunkX, chunkZ));
+            return explored.chunk(chunkX, chunkZ) || area.knownChunks().contains(ChunkPos.pack(chunkX, chunkZ));
         }
         return !area.onlyExplored() || explored.chunk(chunkX, chunkZ);
     }
@@ -444,7 +424,7 @@ public final class LayerRenderer {
      * @return the lines, or an empty list
      */
     public static List<Component> tooltipAt(ResourceKey<Level> dimension, MapProjection projection, MapViewKind kind,
-            Predicate<ResourceLocation> layers, double screenX, double screenY) {
+            Predicate<Identifier> layers, double screenX, double screenY) {
         List<Component> marker = markerAt(dimension, projection, kind, layers, screenX, screenY)
                 .map(hit -> hit.marker().tooltipLines()).orElse(List.of());
         if (!marker.isEmpty()) {

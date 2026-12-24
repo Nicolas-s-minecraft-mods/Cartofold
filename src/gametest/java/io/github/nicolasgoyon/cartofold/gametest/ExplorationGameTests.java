@@ -1,7 +1,6 @@
 package io.github.nicolasgoyon.cartofold.gametest;
 
 import com.mojang.authlib.GameProfile;
-import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.data.ChunkColumns;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.MapRegion;
@@ -17,7 +16,6 @@ import io.github.nicolasgoyon.cartofold.server.ExplorationSync;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,12 +24,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-game tests for the exploration data on the server (see {@link ExplorationService}). */
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ExplorationGameTests {
     private static final BlockPos GRASS = new BlockPos(0, 1, 0);
     private static final int WATER_DEPTH = 3;
@@ -71,7 +65,7 @@ public final class ExplorationGameTests {
     }
 
     /** The sampler gives the color and the height of the top block, and the depth of the water. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void samplerReadsTheColumns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos waterColumn = besideInTheChunk(helper);
@@ -98,7 +92,7 @@ public final class ExplorationGameTests {
      * A player near a loaded chunk explores it: its mask gets the columns of the chunk, and the next ticks of the
      * service sample the chunk into its region.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void playerExploresTheChunksNearIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         build(helper, new BlockPos(1, 0, 0));
@@ -110,7 +104,7 @@ public final class ExplorationGameTests {
 
         service.explore(player);
         // Another test can sample the chunk before its blocks: a new sample reads them.
-        service.requestSample(level.dimension(), new ChunkPos(grass));
+        service.requestSample(level.dimension(), ChunkPos.containing(grass));
 
         helper.assertTrue(service.mask(level.dimension(), player.getUUID(), pos, level.getGameTime())
                 .isExplored(grass.getX(), grass.getZ()), "The player explores the column");
@@ -127,24 +121,24 @@ public final class ExplorationGameTests {
      * A client that shows a region gets the chunks of the region that the player explored. A chunk that the player
      * did not explore stays on the server.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void clientGetsTheExploredChunksOfItsRegions(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         build(helper, new BlockPos(1, 0, 0));
         BlockPos grass = helper.absolutePos(GRASS);
-        ChunkPos chunk = new ChunkPos(grass);
+        ChunkPos chunk = ChunkPos.containing(grass);
         ExplorationService service = ExplorationService.get().orElseThrow();
         ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_sync"));
         ServerPlayer other = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_other"));
         player.setPos(grass.getX() + 0.5, grass.getY() + 1, grass.getZ() + 0.5);
-        RegionPos pos = RegionPos.ofChunk(chunk.x, chunk.z);
+        RegionPos pos = RegionPos.ofChunk(chunk.x(), chunk.z());
         ExplorationSync sync = service.sync();
 
         service.explore(player);
         service.requestSample(level.dimension(), chunk);
         helper.succeedWhen(() -> {
             helper.assertTrue(service.region(level.dimension(), pos, level.getGameTime())
-                    .sampled(chunk.x, chunk.z) != MapRegion.NEVER, "The chunk must get a sample");
+                    .sampled(chunk.x(), chunk.z()) != MapRegion.NEVER, "The chunk must get a sample");
             sync.requestSurface(player.getUUID(), level.dimension(), List.of(pos), level.getGameTime());
             sync.requestSurface(other.getUUID(), level.dimension(), List.of(pos), level.getGameTime());
             helper.assertTrue(sync.pending(other.getUUID()) == 0, "The other player explored no chunk");
@@ -152,7 +146,7 @@ public final class ExplorationGameTests {
                     level.getGameTime());
             helper.assertTrue(payload != null, "The player gets chunks");
             ExplorationChunksPayload.Chunk sent = payload.chunks().stream()
-                    .filter(found -> found.x() == chunk.x && found.z() == chunk.z).findFirst().orElseThrow();
+                    .filter(found -> found.x() == chunk.x() && found.z() == chunk.z()).findFirst().orElseThrow();
             helper.assertTrue(sent.columns().colors()[(grass.getX() & 15) + (grass.getZ() & 15) * 16]
                     == MapColor.GRASS.id, "The chunk has the color of the grass");
             sync.requestSurface(player.getUUID(), level.dimension(), List.of(), level.getGameTime());
@@ -162,7 +156,7 @@ public final class ExplorationGameTests {
     }
 
     /** A request of all the chunks gets a chunk that the player did not explore. A normal request does not. */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void allChunksGivesTheChunksOfOtherPlayers(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         build(helper, new BlockPos(1, 0, 0));
@@ -177,7 +171,7 @@ public final class ExplorationGameTests {
                 MapSlice.SURFACE, List.of(pos)));
 
         service.explore(explorer);
-        service.requestSample(level.dimension(), new ChunkPos(grass));
+        service.requestSample(level.dimension(), ChunkPos.containing(grass));
 
         helper.succeedWhen(() -> {
             helper.assertTrue(service.region(level.dimension(), pos, level.getGameTime())
@@ -193,7 +187,7 @@ public final class ExplorationGameTests {
     }
 
     /** Under a ceiling, the sampler gives the floor: the first block with a color under the air under the ceiling. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void samplerReadsTheFloorUnderACeiling(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos floor = new BlockPos(1, 1, 1);
@@ -219,7 +213,7 @@ public final class ExplorationGameTests {
      * A survey map in the hand of a player gets the colors of the exploration data near the player. A locked map does
      * not change.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void surveyMapExploresNearThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         build(helper, new BlockPos(1, 0, 0));
@@ -233,7 +227,7 @@ public final class ExplorationGameTests {
         int pz = data.geometry().pixelZ(grass.getZ());
 
         service.explore(player);
-        service.requestSample(level.dimension(), new ChunkPos(grass));
+        service.requestSample(level.dimension(), ChunkPos.containing(grass));
         helper.succeedWhen(() -> {
             SurveyMapExploration.update(player, data);
             SurveyMapExploration.update(player, locked);
@@ -247,7 +241,7 @@ public final class ExplorationGameTests {
      * A player in a closed room of rock explores the band of caves of its height: the band gets the floor under the
      * player, under the rock.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void playerInACaveExploresItsBand(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos floor = new BlockPos(2, 1, 2);
@@ -275,7 +269,7 @@ public final class ExplorationGameTests {
             // The light engine needs some ticks for the light of the room.
             helper.assertTrue(ExplorationService.underground(player), "The player is in a cave");
             service.explore(player);
-            service.requestSample(cave, new ChunkPos(ground));
+            service.requestSample(cave, ChunkPos.containing(ground));
             helper.assertTrue(service.mask(cave, player.getUUID(), pos, level.getGameTime())
                     .isExplored(ground.getX(), ground.getZ()), "The player explores the column in its band");
             MapRegion region = service.region(cave, pos, level.getGameTime());
@@ -287,7 +281,7 @@ public final class ExplorationGameTests {
     }
 
     /** A request of regions that the player never explored loads no region and queues no chunk. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void requestOfUnexploredRegionsLoadsNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ExplorationService service = ExplorationService.get().orElseThrow();
@@ -309,7 +303,7 @@ public final class ExplorationGameTests {
     }
 
     /** The server refuses a band of caves out of the height of the level. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void bandOutOfTheLevelIsRefused(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
 
@@ -326,21 +320,21 @@ public final class ExplorationGameTests {
      * The chunks that exist in the world, for the grey part of an area: a sampled chunk counts, a chunk that no player
      * loaded does not count.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void sampledChunksAreTheChunksThatExist(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ExplorationService service = ExplorationService.get().orElseThrow();
-        ChunkPos chunk = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
-        ChunkPos far = new ChunkPos(chunk.x + 100_000, chunk.z);
+        ChunkPos chunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
+        ChunkPos far = new ChunkPos(chunk.x() + 100_000, chunk.z());
         it.unimi.dsi.fastutil.longs.LongOpenHashSet chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        chunks.add(chunk.toLong());
-        chunks.add(far.toLong());
+        chunks.add(chunk.pack());
+        chunks.add(far.pack());
         service.requestSample(level.dimension(), chunk);
 
         helper.succeedWhen(() -> {
             it.unimi.dsi.fastutil.longs.LongSet sampled = service.sampledChunks(level.dimension(), chunks);
-            helper.assertTrue(sampled.contains(chunk.toLong()), "The sampled chunk exists");
-            helper.assertFalse(sampled.contains(far.toLong()), "A chunk that no player loaded does not exist");
+            helper.assertTrue(sampled.contains(chunk.pack()), "The sampled chunk exists");
+            helper.assertFalse(sampled.contains(far.pack()), "A chunk that no player loaded does not exist");
         });
     }
 }

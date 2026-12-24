@@ -15,7 +15,7 @@ class GreyAreasTest {
     private static LongOpenHashSet chunks(int... xz) {
         LongOpenHashSet set = new LongOpenHashSet();
         for (int i = 0; i < xz.length; i += 2) {
-            set.add(ChunkPos.asLong(xz[i], xz[i + 1]));
+            set.add(ChunkPos.pack(xz[i], xz[i + 1]));
         }
         return set;
     }

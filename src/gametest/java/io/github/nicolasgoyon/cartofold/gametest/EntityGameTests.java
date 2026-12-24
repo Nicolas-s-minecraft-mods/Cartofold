@@ -1,17 +1,15 @@
 package io.github.nicolasgoyon.cartofold.gametest;
 
 import com.mojang.authlib.GameProfile;
-import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.CartofoldServerConfig;
 import io.github.nicolasgoyon.cartofold.api.client.EntityMarkerKinds;
 import io.github.nicolasgoyon.cartofold.server.ServerRules;
 import io.github.nicolasgoyon.cartofold.view.EntityKind;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -20,17 +18,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Cartofold.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class EntityGameTests {
     private EntityGameTests() {
     }
 
     /** Each entity has its kind on the maps. An arrow is not on the maps. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void entitiesHaveTheirKinds(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 1);
         helper.assertTrue(EntityKind.of(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, pos)) == EntityKind.HOSTILE,
@@ -45,7 +39,7 @@ public final class EntityGameTests {
                 == EntityKind.VILLAGERS, "A wandering trader is a villager");
         helper.assertTrue(EntityKind.of(helper.spawn(EntityType.ARMOR_STAND, pos)) == EntityKind.OBJECTS,
                 "An armor stand is an object");
-        helper.assertTrue(EntityKind.of(helper.spawn(EntityType.BOAT, pos)) == EntityKind.OBJECTS,
+        helper.assertTrue(EntityKind.of(helper.spawn(EntityType.OAK_BOAT, pos)) == EntityKind.OBJECTS,
                 "A boat is an object");
         ItemEntity item = helper.spawnItem(Items.APPLE, 1.5f, 2, 1.5f);
         helper.assertTrue(EntityKind.of(item) == EntityKind.OBJECTS, "An item is an object");
@@ -54,7 +48,7 @@ public final class EntityGameTests {
     }
 
     /** The rules of the server follow its settings. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void rulesFollowTheSettingsOfTheServer(GameTestHelper helper) {
         helper.assertTrue(ServerRules.rules().entities() == EntityKind.all(), "By default, all the kinds show");
         helper.assertFalse(ServerRules.rules().sameTeamOnly(), "By default, all the players show");
@@ -70,7 +64,7 @@ public final class EntityGameTests {
     }
 
     /** With the rule of the teams, a player sees only the players of its team. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void sameTeamOnlyShowsTheTeam(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer viewer = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "cartofold_team_a"));
@@ -92,11 +86,11 @@ public final class EntityGameTests {
     }
 
     /** A kind of a mod has the entities of its test, and the first kind that matches counts. */
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void kindsOfTheModsFindTheirEntities(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 1);
-        ResourceLocation cows = ResourceLocation.fromNamespaceAndPath("cartofold_test", "cows");
-        ResourceLocation animals = ResourceLocation.fromNamespaceAndPath("cartofold_test", "animals");
+        Identifier cows = Identifier.fromNamespaceAndPath("cartofold_test", "cows");
+        Identifier animals = Identifier.fromNamespaceAndPath("cartofold_test", "animals");
         EntityMarkerKinds.register(new EntityMarkerKinds.Kind(cows, Component.literal("Cows"), 0x804020,
                 entity -> entity.getType() == EntityType.COW));
         EntityMarkerKinds.register(new EntityMarkerKinds.Kind(animals, Component.literal("Animals"), 0x208040,
@@ -121,7 +115,7 @@ public final class EntityGameTests {
      */
     // The GameTests of the other mods use this deprecated method: the test does the same.
     @SuppressWarnings("removal")
-    @GameTest(template = "empty", timeoutTicks = 20)
+    @GameTest(timeoutTicks = 20)
     public static void playerWithNoChannelJoinsWithNoError(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
 

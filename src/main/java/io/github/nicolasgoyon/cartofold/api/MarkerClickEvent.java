@@ -1,6 +1,6 @@
 package io.github.nicolasgoyon.cartofold.api;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.Event;
 
@@ -11,10 +11,10 @@ import net.neoforged.bus.api.Event;
  */
 public final class MarkerClickEvent extends Event {
     private final ServerPlayer player;
-    private final ResourceLocation layer;
+    private final Identifier layer;
     private final MapMarker marker;
 
-    public MarkerClickEvent(ServerPlayer player, ResourceLocation layer, MapMarker marker) {
+    public MarkerClickEvent(ServerPlayer player, Identifier layer, MapMarker marker) {
         this.player = player;
         this.layer = layer;
         this.marker = marker;
@@ -26,7 +26,7 @@ public final class MarkerClickEvent extends Event {
     }
 
     /** The identifier of the layer of the marker. */
-    public ResourceLocation getLayer() {
+    public Identifier getLayer() {
         return layer;
     }
 

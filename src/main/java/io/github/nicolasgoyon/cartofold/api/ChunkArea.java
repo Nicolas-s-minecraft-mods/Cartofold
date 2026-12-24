@@ -138,7 +138,7 @@ public final class ChunkArea {
     public static ChunkArea of(String id, ResourceKey<Level> dimension, Collection<ChunkPos> chunks, int fillColor,
             int borderColor, Component name, List<Component> tooltip) {
         LongOpenHashSet packed = new LongOpenHashSet(chunks.size());
-        chunks.forEach(chunk -> packed.add(chunk.toLong()));
+        chunks.forEach(chunk -> packed.add(chunk.pack()));
         return new ChunkArea(id, dimension, packed, fillColor, borderColor, name, tooltip, false, false,
                 new LongOpenHashSet());
     }
@@ -151,14 +151,14 @@ public final class ChunkArea {
         return dimension;
     }
 
-    /** The chunks, as {@link ChunkPos#toLong()}. */
+    /** The chunks, as {@link ChunkPos#pack()}. */
     public LongSet chunks() {
         return chunks;
     }
 
     /** True if the area has a chunk. */
     public boolean contains(int chunkX, int chunkZ) {
-        return chunks.contains(ChunkPos.asLong(chunkX, chunkZ));
+        return chunks.contains(ChunkPos.pack(chunkX, chunkZ));
     }
 
     public int fillColor() {
@@ -224,7 +224,7 @@ public final class ChunkArea {
     }
 
     /**
-     * The chunks of an area with a grey part that exist in the world, as {@link ChunkPos#toLong()}. The server of
+     * The chunks of an area with a grey part that exist in the world, as {@link ChunkPos#pack()}. The server of
      * Cartofold sets them before it sends the area to a client: the other mods do not set them. The set is empty for an
      * area with no grey part.
      */

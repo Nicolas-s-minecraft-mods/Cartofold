@@ -1,7 +1,7 @@
 package io.github.nicolasgoyon.cartofold.api;
 
 import io.github.nicolasgoyon.cartofold.server.LayerService;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
  * server.
  *
  * <pre>{@code
- * LayerInfo info = LayerInfo.of(ResourceLocation.fromNamespaceAndPath("mymod", "territories"),
+ * LayerInfo info = LayerInfo.of(Identifier.fromNamespaceAndPath("mymod", "territories"),
  *         Component.literal("Territories"), 10, true);
  * ChunkArea area = ChunkArea.of("north_village", Level.OVERWORLD, chunks, 0x4000FF00, 0xFF00FF00,
  *         Component.literal("North village"));
@@ -40,12 +40,12 @@ public final class CartofoldLayers {
      * @param update the change
      * @throws IllegalArgumentException if the new layer has too many elements
      */
-    public static void updateForAll(ResourceLocation layer, LayerUpdate update) {
+    public static void updateForAll(Identifier layer, LayerUpdate update) {
         service().updateGlobal(layer, update);
     }
 
     /** Removes a layer of {@link #setForAll}. */
-    public static void removeForAll(ResourceLocation layer) {
+    public static void removeForAll(Identifier layer) {
         service().removeGlobal(layer);
     }
 
@@ -66,12 +66,12 @@ public final class CartofoldLayers {
      * @param update the change
      * @throws IllegalArgumentException if the new layer has too many elements
      */
-    public static void update(ServerPlayer player, ResourceLocation layer, LayerUpdate update) {
+    public static void update(ServerPlayer player, Identifier layer, LayerUpdate update) {
         service().update(player, layer, update);
     }
 
     /** Removes a layer of a player. */
-    public static void remove(ServerPlayer player, ResourceLocation layer) {
+    public static void remove(ServerPlayer player, Identifier layer) {
         service().remove(player, layer);
     }
 }

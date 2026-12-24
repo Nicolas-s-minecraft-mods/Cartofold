@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * The tiles of one world on the disk of the client (see {@link TilePng} and {@link TilePos}).
@@ -86,7 +86,7 @@ public final class TileStore {
      * @return the path of the file
      */
     public Path file(ExplorationKey key, TilePos tile) {
-        ResourceLocation id = key.dimension().location();
+        Identifier id = key.dimension().identifier();
         Path slice = root.resolve(id.getNamespace()).resolve(id.getPath())
                 .resolve(key.slice().surface() ? "surface" : key.slice().folder());
         Path file = slice.resolve(Integer.toString(tile.level())).resolve(tile.fileName());

@@ -30,8 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 
 /**
  * The tile files of the map on the disk of the client (see {@link TileStore}): the views show them before the data of
@@ -110,7 +110,7 @@ public final class DiskTiles {
                 boolean fresh = !Files.isRegularFile(root.resolve(TileStore.FORMAT_FILE));
                 if (next.open() || fresh) {
                     Cartofold.LOGGER.info("The client makes the map tiles {} from the cache {}", root, cache);
-                    var unused = CompletableFuture.runAsync(() -> convert(next, cache), Util.ioPool());
+                    var _ = CompletableFuture.runAsync(() -> convert(next, cache), Util.ioPool());
                 }
                 trim(next);
             } catch (IOException e) {
@@ -172,7 +172,7 @@ public final class DiskTiles {
         if (MISSING.contains(key.tile()) || !LOADING.add(key)) {
             return Optional.empty();
         }
-        var unused = opened.thenApplyAsync(ignored -> read(current, key), Util.ioPool())
+        var _ = opened.thenApplyAsync(ignored -> read(current, key), Util.ioPool())
                 .whenComplete((pixels, error) -> Minecraft.getInstance().execute(() -> {
                     if (store != current || !LOADING.remove(key)) {
                         return;
@@ -237,7 +237,7 @@ public final class DiskTiles {
         if (current == null) {
             return;
         }
-        var unused = opened.thenRunAsync(() -> write(current, slice, region, north), Util.ioPool());
+        var _ = opened.thenRunAsync(() -> write(current, slice, region, north), Util.ioPool());
     }
 
     /** Writes the tile of a region, if it is missing or older. Runs on an IO thread. */
@@ -274,7 +274,7 @@ public final class DiskTiles {
     /** Starts the build of the tiles of the higher levels, if no build runs now. */
     private static void build(TileStore current) {
         if (BUILDING.compareAndSet(false, true)) {
-            var unused = CompletableFuture.runAsync(() -> {
+            var _ = CompletableFuture.runAsync(() -> {
                 try {
                     buildDirty(current);
                     if (System.currentTimeMillis() - LAST_TRIM.get() >= TRIM_MILLIS) {

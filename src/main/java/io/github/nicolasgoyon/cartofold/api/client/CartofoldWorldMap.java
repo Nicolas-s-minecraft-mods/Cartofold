@@ -6,8 +6,8 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 /**
@@ -70,7 +70,7 @@ public final class CartofoldWorldMap {
      * @param layer  the identifier of the layer of the marker
      * @param marker the identifier of the marker in its layer
      */
-    public CartofoldWorldMap select(ResourceLocation layer, String marker) {
+    public CartofoldWorldMap select(Identifier layer, String marker) {
         this.selected = new MapLabels.Key(layer, marker);
         return this;
     }

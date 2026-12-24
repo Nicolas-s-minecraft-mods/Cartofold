@@ -50,7 +50,7 @@ public final class PaperOverlay {
             for (int px = 0; px < SIZE; px++) {
                 int blockX = geometry.blockX(px) + half;
                 int blockZ = geometry.blockZ(pz) + half;
-                chunks[px + pz * SIZE] = ChunkPos.asLong(blockX >> 4, blockZ >> 4);
+                chunks[px + pz * SIZE] = ChunkPos.pack(blockX >> 4, blockZ >> 4);
             }
         }
         for (LayerContent layer : layers) {

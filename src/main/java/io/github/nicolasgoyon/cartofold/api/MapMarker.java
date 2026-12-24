@@ -10,8 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 /**
@@ -31,13 +31,13 @@ import net.minecraft.world.level.Level;
  *                  icon keeps its own colors.
  */
 public record MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, int color,
-        Optional<ResourceLocation> icon, Component name, List<Component> tooltipLines, boolean clickable,
+        Optional<Identifier> icon, Component name, List<Component> tooltipLines, boolean clickable,
         boolean tinted) {
     /** The largest number of lines of a tooltip. */
     public static final int MAX_TOOLTIP_LINES = 16;
 
-    private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> ICON_CODEC =
-            ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
+    private static final StreamCodec<ByteBuf, Optional<Identifier>> ICON_CODEC =
+            ByteBufCodecs.optional(Identifier.STREAM_CODEC);
     private static final StreamCodec<RegistryFriendlyByteBuf, List<Component>> TOOLTIP_CODEC =
             ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_TOOLTIP_LINES));
 
@@ -66,13 +66,13 @@ public record MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, i
     }
 
     /** A marker with a tooltip of one line or no tooltip. */
-    public MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, int color, Optional<ResourceLocation> icon,
+    public MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, int color, Optional<Identifier> icon,
             Component name, Optional<Component> tooltip, boolean clickable, boolean tinted) {
         this(id, dimension, pos, color, icon, name, tooltip.map(List::of).orElse(List.of()), clickable, tinted);
     }
 
     /** A marker with an icon that keeps its own colors, and a tooltip of one line or no tooltip. */
-    public MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, int color, Optional<ResourceLocation> icon,
+    public MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, int color, Optional<Identifier> icon,
             Component name, Optional<Component> tooltip, boolean clickable) {
         this(id, dimension, pos, color, icon, name, tooltip, clickable, false);
     }
@@ -104,7 +104,7 @@ public record MapMarker(String id, ResourceKey<Level> dimension, BlockPos pos, i
      * @param icon the texture of the icon: a white icon of a mod, or a shape of {@link MarkerShapes}
      */
     public static MapMarker tinted(String id, ResourceKey<Level> dimension, BlockPos pos, int color,
-            ResourceLocation icon, Component name) {
+            Identifier icon, Component name) {
         return new MapMarker(id, dimension, pos, color, Optional.of(icon), name, Optional.empty(), false, true);
     }
 }

@@ -48,16 +48,16 @@ public final class SurveyMapSync {
             stacks.add(player.getInventory().getItem(slot));
         }
         player.containerMenu.slots.forEach(slot -> stacks.add(slot.getItem()));
-        for (ItemFrame frame : player.serverLevel().getEntitiesOfClass(ItemFrame.class,
+        for (ItemFrame frame : player.level().getEntitiesOfClass(ItemFrame.class,
                 player.getBoundingBox().inflate(FRAME_DISTANCE))) {
             stacks.add(frame.getItem());
         }
         Int2IntOpenHashMap sent = SENT.computeIfAbsent(player.getUUID(), key -> new Int2IntOpenHashMap());
         for (ItemStack stack : stacks) {
             SurveyMapId id = SurveyMapItem.id(stack);
-            SurveyMapData data = id == null ? null : SurveyMapData.get(player.server, id);
+            SurveyMapData data = id == null ? null : SurveyMapData.get(player.level().getServer(), id);
             if (data != null && player.tickCount % CHECK_MARKER_TICKS == 0) {
-                PaperWaypoints.check(player.serverLevel(), data);
+                PaperWaypoints.check(player.level(), data);
             }
             if (data != null && sent.getOrDefault(id.id(), -1) != data.version()) {
                 sent.put(id.id(), data.version());

@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +65,7 @@ class CacheFilesTest {
         assertEquals(Optional.of(Map.entry(SURFACE, new RegionPos(-1, 2))),
                 CacheFiles.parse(Path.of("minecraft", "overworld", "surface", "r.-1.2.dat")));
         ExplorationKey caves = new ExplorationKey(ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.fromNamespaceAndPath("mod", "deep/realm")), new MapSlice(-3));
+                Identifier.fromNamespaceAndPath("mod", "deep/realm")), new MapSlice(-3));
         assertEquals(Optional.of(Map.entry(caves, new RegionPos(0, 0))),
                 CacheFiles.parse(Path.of("mod", "deep", "realm", "caves", "-3", "r.0.0.dat")));
         assertTrue(CacheFiles.parse(Path.of("minecraft", "overworld", "surface", "r.0.0.dat.tmp")).isEmpty());

@@ -9,12 +9,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.TriState;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -30,7 +30,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  * </ul>
  */
 public final class PaperWaypoints {
-    private static final Map<ResourceLocation, PaperMarkerSource> SOURCES = new ConcurrentHashMap<>();
+    private static final Map<Identifier, PaperMarkerSource> SOURCES = new ConcurrentHashMap<>();
 
     private PaperWaypoints() {
     }
@@ -65,8 +65,8 @@ public final class PaperWaypoints {
         return Long.toString(pos.asLong());
     }
 
-    private static SurveyMarker marker(BlockPos pos, ResourceLocation source, PaperMarkerSource.Marker marker) {
-        ResourceLocation type = marker.type().unwrapKey().map(ResourceKey::location)
+    private static SurveyMarker marker(BlockPos pos, Identifier source, PaperMarkerSource.Marker marker) {
+        Identifier type = marker.type().unwrapKey().map(ResourceKey::identifier)
                 .orElseThrow(() -> new IllegalStateException("A map decoration type of a marker has no id"));
         return new SurveyMarker(key(pos), pos.immutable(), type, marker.name().getString(), source);
     }
@@ -87,8 +87,8 @@ public final class PaperWaypoints {
         }
         boolean removed = data.removeMarker(key(pos));
         if (!removed && data.markers().size() >= SurveyMapData.MAX_MARKERS) {
-            player.displayClientMessage(Component.translatable("cartofold.paper.waypoint.full",
-                    SurveyMapData.MAX_MARKERS), true);
+            player.sendOverlayMessage(Component.translatable("cartofold.paper.waypoint.full",
+                    SurveyMapData.MAX_MARKERS));
             return true;
         }
         if (!removed) {
@@ -99,8 +99,8 @@ public final class PaperWaypoints {
         }
         Component name = marker.get().name().getString().isEmpty() ? level.getBlockState(pos).getBlock().getName()
                 : marker.get().name();
-        player.displayClientMessage(Component.translatable(removed ? "cartofold.paper.waypoint.removed"
-                : "cartofold.paper.waypoint.added", name), true);
+        player.sendOverlayMessage(Component.translatable(removed ? "cartofold.paper.waypoint.removed"
+                : "cartofold.paper.waypoint.added", name));
         return true;
     }
 

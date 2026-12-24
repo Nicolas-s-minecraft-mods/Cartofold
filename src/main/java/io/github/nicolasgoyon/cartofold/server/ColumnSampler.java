@@ -44,9 +44,9 @@ public final class ColumnSampler {
      */
     public static Optional<ChunkColumns> sample(Level level, LevelChunk chunk) {
         OptionalInt ceiling = level.dimensionType().hasCeiling()
-                ? OptionalInt.of(level.getMinBuildHeight() + level.dimensionType().logicalHeight() - 1)
+                ? OptionalInt.of(level.getMinY() + level.dimensionType().logicalHeight() - 1)
                 : OptionalInt.empty();
-        return Optional.of(sample(level, chunk, ceiling, level.getMinBuildHeight()));
+        return Optional.of(sample(level, chunk, ceiling, level.getMinY()));
     }
 
     /**
@@ -62,7 +62,7 @@ public final class ColumnSampler {
         if (slice.surface()) {
             return sample(level, chunk);
         }
-        int floor = Math.max(level.getMinBuildHeight(), slice.minY() - CAVE_DEPTH);
+        int floor = Math.max(level.getMinY(), slice.minY() - CAVE_DEPTH);
         return Optional.of(sample(level, chunk, OptionalInt.of(slice.maxY()), floor));
     }
 
@@ -75,7 +75,7 @@ public final class ColumnSampler {
      * @return the columns
      */
     public static ChunkColumns sampleUnder(Level level, LevelChunk chunk, int ceiling) {
-        return sample(level, chunk, OptionalInt.of(ceiling), level.getMinBuildHeight());
+        return sample(level, chunk, OptionalInt.of(ceiling), level.getMinY());
     }
 
     /**

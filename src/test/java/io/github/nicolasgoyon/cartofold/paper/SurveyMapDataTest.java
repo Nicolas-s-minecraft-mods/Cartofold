@@ -9,14 +9,14 @@ import io.github.nicolasgoyon.cartofold.network.SurveyMapPayload;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 class SurveyMapDataTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
 
     @Test
     void newMapHasTheCenterOfTheGame() {
@@ -36,8 +36,8 @@ class SurveyMapDataTest {
 
         assertTrue(data.setColor(3, 4, (byte) 9));
         assertFalse(data.setColor(3, 4, (byte) 9));
-        data.putMarker(new SurveyMarker("a", BlockPos.ZERO, ResourceLocation.withDefaultNamespace("player"), "A",
-                ResourceLocation.withDefaultNamespace("test")));
+        data.putMarker(new SurveyMarker("a", BlockPos.ZERO, Identifier.withDefaultNamespace("player"), "A",
+                Identifier.withDefaultNamespace("test")));
 
         assertEquals(version + 2, data.version());
         assertTrue(data.removeMarker("a"));

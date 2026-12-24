@@ -17,8 +17,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -144,7 +144,7 @@ class TileStoreTest {
     void aDimensionCannotLeaveTheRoot() {
         TileStore store = new TileStore(root);
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.fromNamespaceAndPath("evil", "../../../outside"));
+                Identifier.fromNamespaceAndPath("evil", "../../../outside"));
 
         assertThrows(IllegalArgumentException.class,
                 () -> store.file(ExplorationKey.surface(dimension), new TilePos(0, 0, 0)));

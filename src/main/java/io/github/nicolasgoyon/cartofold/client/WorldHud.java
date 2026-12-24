@@ -1,12 +1,5 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.cartofold.api.LayerContent;
 import io.github.nicolasgoyon.cartofold.api.LayerInfo;
 import io.github.nicolasgoyon.cartofold.api.MapMarker;
@@ -14,25 +7,23 @@ import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.view.HudLayout;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fStack;
 import org.joml.Matrix4f;
 
 /**
@@ -41,8 +32,8 @@ import org.joml.Matrix4f;
  * distance (see {@link CartofoldClientConfig} for the settings).
  *
  * <p>The draw of the world gives the matrices of the camera. The layer of the screen then projects each marker on the
- * screen with these matrices. Each marker has its own depth: a near marker is above a far marker. Thus the layer draws
- * all the backgrounds in one draw, the icons in one draw for each texture, and all the texts in one draw.
+ * screen with these matrices. The layer draws the markers from the farthest to the nearest: a near marker is above a
+ * far marker.
  */
 public final class WorldHud {
     private static final int TEXT = 0xFFFFFF;
@@ -50,8 +41,6 @@ public final class WorldHud {
     private static final float BACKGROUND_OPACITY = 0.4f;
     /** The space around the screen where a marker still draws: a part of a marker on the side stays visible. */
     private static final double MARGIN = 32;
-    /** The depth of all the markers, in units of the screen. It stays below the next layer of the screen. */
-    private static final float DEPTH = 100;
     /** The space between the text lines, in units of the screen. */
     private static final int LINE_SPACE = 2;
 
@@ -69,26 +58,24 @@ public final class WorldHud {
      * @param minDistance the marker hides when it is nearer than this distance, in blocks
      * @param maxDistance the marker hides when it is farther than this distance, in blocks, or 0 for no limit
      */
-    private record Marker(Component name, int color, @Nullable ResourceLocation icon, boolean tinted,
+    private record Marker(Component name, int color, @Nullable Identifier icon, boolean tinted,
             boolean death, int minDistance, int maxDistance) {
     }
 
     /** A marker on the screen, with its matrix and its text lines. */
-    private record Placed(Marker marker, Matrix4f matrix, List<Component> lines) {
+    private record Placed(Marker marker, Matrix3x2f matrix, List<Component> lines) {
     }
 
     /** Keeps the matrices and the position of the camera, at the end of the draw of the world. */
-    public static void capture(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            return;
-        }
-        VIEW_PROJECTION.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
-        camera = event.getCamera().getPosition();
+    public static void capture(RenderLevelStageEvent.AfterLevel event) {
+        CameraRenderState state = event.getLevelRenderState().cameraRenderState;
+        VIEW_PROJECTION.set(state.projectionMatrix).mul(event.getModelViewMatrix());
+        camera = state.pos;
         captured = true;
     }
 
     /** Draws the markers, if the settings show them. */
-    public static void render(GuiGraphics graphics, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         boolean ready = captured;
         captured = false;
         Minecraft minecraft = Minecraft.getInstance();
@@ -103,22 +90,19 @@ public final class WorldHud {
             return;
         }
         float opacity = CartofoldClientConfig.HUD_OPACITY.get() / 100f;
-        graphics.flush();
-        RenderSystem.enableDepthTest();
-        drawShapes(minecraft.font, placed, opacity);
-        drawIcons(placed, opacity);
-        drawTexts(graphics, minecraft.font, placed, opacity);
+        for (Placed entry : placed) {
+            draw(graphics, minecraft.font, entry, opacity);
+        }
     }
 
     /** The markers in front of the camera, with their matrix, from the farthest to the nearest. */
-    private static List<Placed> place(GuiGraphics graphics, List<HudLayout.Point<Marker>> points) {
+    private static List<Placed> place(GuiGraphicsExtractor graphics, List<HudLayout.Point<Marker>> points) {
         double height = CartofoldClientConfig.HUD_HEIGHT.get();
         float scale = CartofoldClientConfig.HUD_SCALE.get().floatValue();
         boolean names = CartofoldClientConfig.HUD_NAMES.get();
         boolean distances = CartofoldClientConfig.HUD_DISTANCES.get();
         int width = graphics.guiWidth();
         int screenHeight = graphics.guiHeight();
-        float step = points.isEmpty() ? 0 : Math.min(1, DEPTH / points.size());
         List<Placed> placed = new ArrayList<>();
         for (int i = 0; i < points.size(); i++) {
             HudLayout.Point<Marker> point = points.get(i);
@@ -127,8 +111,8 @@ public final class WorldHud {
             if (screen == null || !HudLayout.onScreen(screen, width, screenHeight, MARGIN * scale)) {
                 continue;
             }
-            Matrix4f matrix = new Matrix4f(graphics.pose().last().pose())
-                    .translate((float) screen[0], (float) screen[1], i * step).scale(scale, scale, 1);
+            Matrix3x2f matrix = new Matrix3x2f(graphics.pose()).translate((float) screen[0], (float) screen[1])
+                    .scale(scale, scale);
             List<Component> lines = new ArrayList<>(2);
             if (names) {
                 lines.add(point.value().name());
@@ -141,77 +125,41 @@ public final class WorldHud {
         return placed;
     }
 
-    /** Draws the backgrounds of the texts and the markers with no icon, in one draw. */
-    private static void drawShapes(Font font, List<Placed> placed, float opacity) {
+    /** Draws a marker: its shape or its icon, then the backgrounds of its texts and its texts. */
+    private static void draw(GuiGraphicsExtractor graphics, Font font, Placed entry, float opacity) {
         int background = Math.round(BACKGROUND_OPACITY * opacity * 255) << 24;
-        BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
-        for (Placed entry : placed) {
-            if (entry.marker().icon() == null) {
-                MapShapes.marker(buffer, entry.matrix(), entry.marker().color(), entry.marker().death(), opacity);
-            }
-            int y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
-            for (Component line : entry.lines()) {
-                int width = font.width(line);
-                int left = -width / 2;
-                MapShapes.rectangle(buffer, entry.matrix(), left - 2, y - 1, left + width + 1, y + font.lineHeight,
-                        background);
-                y += font.lineHeight + LINE_SPACE;
-            }
-        }
-        MapShapes.draw(buffer);
-    }
-
-    /** Draws the icons of the markers, in one draw for each texture. */
-    private static void drawIcons(List<Placed> placed, float opacity) {
-        Map<ResourceLocation, List<Placed>> textures = new LinkedHashMap<>();
-        for (Placed entry : placed) {
-            ResourceLocation icon = entry.marker().icon();
-            if (icon != null) {
-                textures.computeIfAbsent(icon, key -> new ArrayList<>()).add(entry);
-            }
-        }
-        if (textures.isEmpty()) {
-            return;
-        }
         int alpha = Math.round(opacity * 255) << 24;
-        float half = LayerRenderer.ICON_SIZE / 2f;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        textures.forEach((texture, entries) -> {
-            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
-                    DefaultVertexFormat.POSITION_TEX_COLOR);
-            for (Placed entry : entries) {
-                int color = alpha | (entry.marker().tinted() ? entry.marker().color() & 0xFFFFFF : TEXT);
-                Matrix4f matrix = entry.matrix();
-                buffer.addVertex(matrix, -half, -half, 0).setUv(0, 0).setColor(color);
-                buffer.addVertex(matrix, -half, half, 0).setUv(0, 1).setColor(color);
-                buffer.addVertex(matrix, half, half, 0).setUv(1, 1).setColor(color);
-                buffer.addVertex(matrix, half, -half, 0).setUv(1, 0).setColor(color);
-            }
-            MeshData mesh = buffer.build();
-            if (mesh != null) {
-                RenderSystem.setShaderTexture(0, texture);
-                BufferUploader.drawWithShader(mesh);
-            }
-        });
-        RenderSystem.disableBlend();
-    }
-
-    /** Draws the names and the distances, in one draw. */
-    private static void drawTexts(GuiGraphics graphics, Font font, List<Placed> placed, float opacity) {
-        int color = (Math.max(Math.round(opacity * 255), 0x10) << 24) | TEXT;
-        MultiBufferSource.BufferSource buffers = graphics.bufferSource();
-        for (Placed entry : placed) {
-            int y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
-            for (Component line : entry.lines()) {
-                font.drawInBatch(line, -font.width(line) / 2f, y, color, false, entry.matrix(), buffers,
-                        Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
-                y += font.lineHeight + LINE_SPACE;
-            }
+        Identifier icon = entry.marker().icon();
+        if (icon != null) {
+            int color = alpha | (entry.marker().tinted() ? entry.marker().color() & 0xFFFFFF : TEXT);
+            float half = LayerRenderer.ICON_SIZE / 2f;
+            GuiMesh mesh = GuiMesh.textured(graphics, icon);
+            mesh.texturedRectangle(entry.matrix(), -half, -half, half, half, color);
+            mesh.submit();
         }
-        // The texts keep the depth test: a far text stays below a near marker.
-        buffers.endBatch();
+        GuiMesh shapes = GuiMesh.colored(graphics);
+        if (icon == null) {
+            MapShapes.marker(shapes, entry.matrix(), entry.marker().color(), entry.marker().death(), opacity);
+        }
+        int y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
+        for (Component line : entry.lines()) {
+            int width = font.width(line);
+            int left = -width / 2;
+            MapShapes.rectangle(shapes, entry.matrix(), left - 2, y - 1, left + width + 1, y + font.lineHeight,
+                    background);
+            y += font.lineHeight + LINE_SPACE;
+        }
+        shapes.submit();
+        int color = (Math.max(Math.round(opacity * 255), 0x10) << 24) | TEXT;
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.set(entry.matrix());
+        y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
+        for (Component line : entry.lines()) {
+            graphics.text(font, line, -font.width(line) / 2, y, color, false);
+            y += font.lineHeight + LINE_SPACE;
+        }
+        pose.popMatrix();
     }
 
     /** The points of the waypoints and of the markers of a dimension, with their distance to the camera. */

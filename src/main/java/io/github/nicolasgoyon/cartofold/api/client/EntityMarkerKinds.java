@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -15,7 +15,7 @@ import net.minecraft.world.entity.Entity;
  *
  * <pre>{@code
  * EntityMarkerKinds.register(new EntityMarkerKinds.Kind(
- *         ResourceLocation.fromNamespaceAndPath("mymod", "caravans"),
+ *         Identifier.fromNamespaceAndPath("mymod", "caravans"),
  *         Component.literal("Caravans"), 0xC08040,
  *         entity -> entity instanceof CaravanEntity));
  * }</pre>
@@ -37,7 +37,7 @@ public final class EntityMarkerKinds {
      * @param entities the entities of the kind. The test runs on the client, for each loaded entity, at each draw: keep
      *                 it fast.
      */
-    public record Kind(ResourceLocation id, Component name, int color, Predicate<Entity> entities) {
+    public record Kind(Identifier id, Component name, int color, Predicate<Entity> entities) {
     }
 
     private EntityMarkerKinds() {
@@ -50,7 +50,7 @@ public final class EntityMarkerKinds {
     }
 
     /** Removes a kind. */
-    public static void unregister(ResourceLocation id) {
+    public static void unregister(Identifier id) {
         KINDS.removeIf(kind -> kind.id().equals(id));
     }
 

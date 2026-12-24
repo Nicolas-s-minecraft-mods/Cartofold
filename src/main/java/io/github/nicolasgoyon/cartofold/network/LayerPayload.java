@@ -5,7 +5,7 @@ import io.github.nicolasgoyon.cartofold.api.LayerContent;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server to client: the new content of a layer.
@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record LayerPayload(LayerContent content) implements CustomPacketPayload {
     public static final Type<LayerPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Cartofold.MOD_ID, "layer"));
+            new Type<>(Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "layer"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, LayerPayload> STREAM_CODEC =
             LayerContent.STREAM_CODEC.map(LayerPayload::new, LayerPayload::content);

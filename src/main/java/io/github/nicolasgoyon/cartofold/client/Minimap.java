@@ -1,8 +1,5 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.data.ExplorationKey;
 import io.github.nicolasgoyon.cartofold.data.RegionPos;
@@ -13,31 +10,29 @@ import java.util.List;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
+import org.joml.Matrix3x2f;
 
 /**
  * The minimap: a layer of the screen of the game. It shows the map around the player, the north, the arrow of the
  * player and the coordinates (see {@link CartofoldClientConfig} for the settings). The waypoints, the arrow and the
- * north are in front of the markers of the entities.
+ * north are in front of the markers of the entities. The round minimap cuts the map, the layers and the markers at its
+ * circle (see {@link GuiMesh#clip}).
  */
 public final class Minimap {
     private static final int BACKGROUND = 0xFF101010;
     private static final int BORDER = 0xFF404040;
     private static final int NORTH = 0xFFFF5555;
     private static final int SEGMENTS = 64;
-    /** The depth of the mask of the round shape: above the map, so that the map does not go out of the circle. */
-    private static final float MASK_DEPTH = 50;
 
     private Minimap() {
     }
 
     /** Draws the minimap, if the settings show it. */
-    public static void render(GuiGraphics graphics, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null || minecraft.options.hideGui
@@ -65,55 +60,47 @@ public final class Minimap {
         float centerY = y + size / 2f;
         float radius = size / 2f;
 
-        graphics.flush();
         if (round) {
             fillDisc(graphics, centerX, centerY, radius + 1, BORDER);
-            writeRoundMask(graphics, size, centerX, centerY, radius);
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            fillDisc(graphics, centerX, centerY, radius, BACKGROUND);
+            GuiMesh.clip(circle(centerX, centerY, radius));
         } else {
             graphics.fill(x - 1, y - 1, x + size + 1, y + size + 1, BORDER);
+            graphics.fill(x, y, x + size, y + size, BACKGROUND);
         }
-        graphics.fill(x, y, x + size, y + size, BACKGROUND);
-        graphics.flush();
-        ExplorationKey slice = MapSlices.key(player);
-        // The minimap requests the regions that it shows: a minimap zoomed out by the speed shows more than the
-        // regions near the player. A band of caves also needs the regions near the player.
-        List<RegionPos> regions = new ArrayList<>(projection.regions());
-        if (!slice.slice().surface()) {
-            for (RegionPos pos : ExplorationRequests.regionsNear(player.getBlockX(), player.getBlockZ())) {
-                if (!regions.contains(pos)) {
-                    regions.add(pos);
+        try {
+            ExplorationKey slice = MapSlices.key(player);
+            // The minimap requests the regions that it shows: a minimap zoomed out by the speed shows more than the
+            // regions near the player. A band of caves also needs the regions near the player.
+            List<RegionPos> regions = new ArrayList<>(projection.regions());
+            if (!slice.slice().surface()) {
+                for (RegionPos pos : ExplorationRequests.regionsNear(player.getBlockX(), player.getBlockZ())) {
+                    if (!regions.contains(pos)) {
+                        regions.add(pos);
+                    }
                 }
             }
-        }
-        ExplorationRequests.view(Minimap.class, slice, regions);
-        MapView.render(graphics, slice, projection, MapViewKind.MINIMAP, layer -> true, null);
-        graphics.flush();
-        EntityMarkers.render(graphics, minecraft.level.dimension(), projection, MapViewKind.MINIMAP, partialTick,
-                null);
-        // The waypoints, the arrow and the north are in front of the heads and of the item icons.
-        MapShapes.clearDepth(graphics);
-        if (CartofoldClientConfig.MINIMAP_WAYPOINTS.get()) {
-            if (round) {
-                writeRoundMask(graphics, size, centerX, centerY, radius);
-                RenderSystem.enableDepthTest();
-                RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            ExplorationRequests.view(Minimap.class, slice, regions);
+            MapView.render(graphics, slice, projection, MapViewKind.MINIMAP, layer -> true, null);
+            EntityMarkers.render(graphics, minecraft.level.dimension(), projection, MapViewKind.MINIMAP, partialTick,
+                    null);
+            // The waypoints, the arrow and the north are in front of the heads and of the item icons.
+            if (CartofoldClientConfig.MINIMAP_WAYPOINTS.get()) {
+                WaypointMarkers.renderMinimap(graphics, minecraft.level.dimension(), projection, round);
             }
-            WaypointMarkers.renderMinimap(graphics, minecraft.level.dimension(), projection, round);
-            if (round) {
-                MapShapes.clearDepth(graphics);
-            }
+        } finally {
+            GuiMesh.clip(null);
         }
 
         MapShapes.drawArrow(graphics, centerX, centerY, (float) MinimapLayout.arrowRotation(rotate, yaw));
         drawNorth(graphics, font, projection, centerX, centerY, radius, round);
         if (coordinates) {
+            ExplorationKey slice = MapSlices.key(player);
             Component text = slice.slice().surface() ? Component.literal(player.getBlockX() + ", "
                     + player.getBlockY() + ", " + player.getBlockZ()) : Component.translatable(
                             "cartofold.minimap.caves", player.getBlockX() + ", " + player.getBlockY() + ", "
                     + player.getBlockZ());
-            graphics.drawCenteredString(font, text, (int) centerX, y + size + 3, 0xFFFFFFFF);
+            graphics.centeredText(font, text, (int) centerX, y + size + 3, 0xFFFFFFFF);
         }
     }
 
@@ -126,60 +113,34 @@ public final class Minimap {
     }
 
     private static void drawNorth(
-            GuiGraphics graphics, Font font, MapProjection projection, float centerX, float centerY, float radius,
+            GuiGraphicsExtractor graphics, Font font, MapProjection projection, float centerX, float centerY, float radius,
             boolean round) {
         float[] point = edge(centerX, centerY, radius - 5, projection.rotation(), round);
-        graphics.drawCenteredString(font, "N", Math.round(point[0]), Math.round(point[1] - font.lineHeight / 2f),
+        graphics.centeredText(font, "N", Math.round(point[0]), Math.round(point[1] - font.lineHeight / 2f),
                 NORTH);
     }
 
-    private static void fillDisc(GuiGraphics graphics, float centerX, float centerY, float radius, int color) {
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
+    private static void fillDisc(GuiGraphicsExtractor graphics, float centerX, float centerY, float radius,
+            int color) {
+        GuiMesh mesh = GuiMesh.colored(graphics);
+        float[] circle = circle(centerX, centerY, radius);
+        float[] points = new float[circle.length * 2];
         for (int i = 0; i < SEGMENTS; i++) {
-            double from = 2 * Math.PI * i / SEGMENTS;
-            double to = 2 * Math.PI * (i + 1) / SEGMENTS;
-            buffer.addVertex(matrix, centerX, centerY, 0).setColor(color);
-            buffer.addVertex(matrix, centerX + (float) Math.sin(to) * radius,
-                    centerY - (float) Math.cos(to) * radius, 0).setColor(color);
-            buffer.addVertex(matrix, centerX + (float) Math.sin(from) * radius,
-                    centerY - (float) Math.cos(from) * radius, 0).setColor(color);
+            points[i * 4] = circle[i * 2];
+            points[i * 4 + 1] = circle[i * 2 + 1];
         }
-        MapShapes.draw(buffer);
+        mesh.polygon(new Matrix3x2f(graphics.pose()), points, color);
+        mesh.submit();
     }
 
-    /**
-     * Writes the depth of the part of the square out of the circle, with no color. The next draws at a lower depth
-     * stay in the circle.
-     */
-    private static void writeRoundMask(GuiGraphics graphics, int size, float centerX, float centerY, float radius) {
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = MapShapes.begin(VertexFormat.Mode.TRIANGLES);
+    /** The points of the circle of the round minimap, as X and Y pairs in units of the screen. */
+    private static float[] circle(float centerX, float centerY, float radius) {
+        float[] points = new float[SEGMENTS * 2];
         for (int i = 0; i < SEGMENTS; i++) {
-            double from = 2 * Math.PI * i / SEGMENTS;
-            double to = 2 * Math.PI * (i + 1) / SEGMENTS;
-            float[] circleFrom = edge(centerX, centerY, radius, from, true);
-            float[] circleTo = edge(centerX, centerY, radius, to, true);
-            // A point out of the square in the direction of the segment. Only the draws in the square use the mask.
-            float[] farFrom = edge(centerX, centerY, size, from, false);
-            float[] farTo = edge(centerX, centerY, size, to, false);
-            quad(buffer, matrix, circleFrom, farFrom, farTo, circleTo);
+            float[] point = edge(centerX, centerY, radius, 2 * Math.PI * i / SEGMENTS, true);
+            points[i * 2] = point[0];
+            points[i * 2 + 1] = point[1];
         }
-        RenderSystem.colorMask(false, false, false, false);
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
-        MapShapes.draw(buffer);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.colorMask(true, true, true, true);
-    }
-
-    private static void quad(BufferBuilder buffer, Matrix4f matrix, float[] a, float[] b, float[] c, float[] d) {
-        buffer.addVertex(matrix, a[0], a[1], MASK_DEPTH).setColor(0xFFFFFFFF);
-        buffer.addVertex(matrix, b[0], b[1], MASK_DEPTH).setColor(0xFFFFFFFF);
-        buffer.addVertex(matrix, c[0], c[1], MASK_DEPTH).setColor(0xFFFFFFFF);
-        buffer.addVertex(matrix, a[0], a[1], MASK_DEPTH).setColor(0xFFFFFFFF);
-        buffer.addVertex(matrix, c[0], c[1], MASK_DEPTH).setColor(0xFFFFFFFF);
-        buffer.addVertex(matrix, d[0], d[1], MASK_DEPTH).setColor(0xFFFFFFFF);
+        return points;
     }
 }

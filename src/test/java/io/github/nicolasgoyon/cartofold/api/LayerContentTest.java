@@ -9,15 +9,15 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 class LayerContentTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
 
     private static MapMarker marker(String id, int x) {
         return MapMarker.of(id, OVERWORLD, new BlockPos(x, 64, 0), 0xFF0000, Component.literal(id));
@@ -26,7 +26,7 @@ class LayerContentTest {
     private static LayerContent layer(List<MapMarker> markers) {
         ChunkArea area = ChunkArea.of("area", OVERWORLD, List.of(new ChunkPos(0, 0)), 0x40FF0000, 0xFFFF0000,
                 Component.literal("Area"));
-        return new LayerContent(LayerInfo.of(ResourceLocation.fromNamespaceAndPath("test", "layer"),
+        return new LayerContent(LayerInfo.of(Identifier.fromNamespaceAndPath("test", "layer"),
                 Component.literal("Layer"), 0, false), List.of(area), List.of(), markers);
     }
 
@@ -132,14 +132,14 @@ class LayerContentTest {
         ChunkArea area = ChunkArea.of("area", OVERWORLD, List.of(new ChunkPos(0, 0), new ChunkPos(1, 0)), 0x40FF0000,
                 0xFFFF0000, Component.literal("Area")).withGreyUnexplored(true);
         it.unimi.dsi.fastutil.longs.LongOpenHashSet known = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        known.add(new ChunkPos(1, 0).toLong());
-        known.add(new ChunkPos(5, 5).toLong());
+        known.add(new ChunkPos(1, 0).pack());
+        known.add(new ChunkPos(5, 5).pack());
 
         ChunkArea resolved = area.withKnownChunks(known);
 
         assertEquals(true, resolved.greyUnexplored());
         assertEquals(1, resolved.knownChunks().size());
-        assertEquals(true, resolved.knownChunks().contains(new ChunkPos(1, 0).toLong()));
+        assertEquals(true, resolved.knownChunks().contains(new ChunkPos(1, 0).pack()));
         // An area with no grey part keeps no known chunks.
         assertEquals(0, resolved.withGreyUnexplored(false).knownChunks().size());
         assertEquals(false, area.equals(resolved));
@@ -150,7 +150,7 @@ class LayerContentTest {
         ChunkArea area = ChunkArea.of("area", OVERWORLD, List.of(new ChunkPos(0, 0), new ChunkPos(1, 0)), 0x40FF0000,
                 0xFFFF0000, Component.literal("Area")).withGreyUnexplored(true);
         it.unimi.dsi.fastutil.longs.LongOpenHashSet known = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        known.add(new ChunkPos(0, 0).toLong());
+        known.add(new ChunkPos(0, 0).pack());
         ChunkArea resolved = area.withKnownChunks(known);
         net.minecraft.network.RegistryFriendlyByteBuf buffer = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY,

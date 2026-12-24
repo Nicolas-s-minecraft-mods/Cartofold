@@ -1,16 +1,13 @@
 package io.github.nicolasgoyon.cartofold.client;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,27 +16,21 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.model.AgeableListModel;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
-import net.minecraft.client.model.ListModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import org.joml.Matrix3x2f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL11;
 
 /**
  * The heads of the mobs on the maps. The head comes from the model of the entity and from its texture, so the mobs of
@@ -47,9 +38,7 @@ import org.lwjgl.opengl.GL11;
  *
  * <ol>
  *   <li>The interface {@link HeadedModel}.
- *   <li>A part with the name {@code head} in the part trees, or a field {@code head} of the model. The part trees are
- *       the root of a {@link HierarchicalModel}, or the top parts of the other models.
- *   <li>The first head part of an {@link AgeableListModel}.
+ *   <li>A part with the name {@code head} in the part tree of the model, or a field {@code head} of the model.
  *   <li>A part with a name that contains {@code head}, for example {@code center_head}. Of two such parts, the part
  *       with the largest skull.
  *   <li>A part or a field with the name {@code body}: the mobs that are only a head, for example the ghast, the squid,
@@ -62,10 +51,12 @@ import org.lwjgl.opengl.GL11;
  * size of its skull (see {@link MarkerIcons#skull}). The size of a whole model is the size of all its boxes. The head
  * has no frame: a thin outline follows the shape of the head, with its ears, horns and hats. A cache keeps the head
  * and its box for each model. A model with no parts gives no head: the entity then shows as a dot.
+ *
+ * <p>The draw is a front view of the head with no perspective. The faces of the boxes that look at the screen become
+ * textured quads, from the farthest to the nearest (see {@link GuiMesh}). The round minimap can thus cut a head at its
+ * circle.
  */
 final class MobHeads {
-    /** The depth of the center of a head on the screen. The mask of the round minimap is in front of it. */
-    private static final float DEPTH = 30;
     /** The color that keeps the colors of the texture. */
     private static final int WHITE = 0xFFFFFFFF;
     private static final String BODY = "body";
@@ -81,9 +72,6 @@ final class MobHeads {
     }
 
     private static final Map<EntityModel<?>, Optional<Head>> CACHE = new WeakHashMap<>();
-    /** The methods that give lists of parts, by class and name. */
-    private static final Map<String, Method> METHODS = new HashMap<>();
-    private static final Set<String> FAILED_METHODS = new HashSet<>();
 
     private MobHeads() {
     }
@@ -95,97 +83,183 @@ final class MobHeads {
 
     /**
      * Draws the head of an entity with its outline, centered on a point of the screen. The outline is the head in one
-     * color at each offset, under the head. Call {@link #begin} before the first head and {@link #end} after the last
-     * head.
+     * color at each offset, under the head.
      *
      * @param side    the side of the skull of the head, in units of the screen
      * @param offsets the offsets of the copies of the outline (see {@link MarkerIcons#outlineOffsets})
      * @param outline the color of the outline, as ARGB
      * @return false if the entity has no head
      */
-    static boolean draw(GuiGraphics graphics, Entity entity, float x, float y, float side, float[][] offsets,
+    static boolean draw(GuiGraphicsExtractor graphics, Entity entity, float x, float y, float side, float[][] offsets,
             int outline) {
         Optional<Head> found = head(entity);
         if (found.isEmpty()) {
             return false;
         }
         Head head = found.get();
-        ResourceLocation texture = texture(entity);
+        Identifier texture = texture(entity);
         if (texture == null) {
             return false;
         }
         float scale = MarkerIcons.fitScale(head.size(), head.size(), side);
-        VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.entityCutoutNoCull(texture));
+        List<Face> faces = faces(head, scale);
+        GuiMesh mesh = GuiMesh.textured(graphics, texture);
+        Matrix3x2f matrix = new Matrix3x2f(graphics.pose());
+        for (float[] offset : offsets) {
+            for (Face face : faces) {
+                face.add(mesh, matrix, x + offset[0], y + offset[1], outline);
+            }
+        }
+        for (Face face : faces) {
+            face.add(mesh, matrix, x, y, WHITE);
+        }
+        mesh.submit();
+        return true;
+    }
+
+    /**
+     * The faces of a head that look at the screen, from the farthest to the nearest. The points are in units of the
+     * screen, from the center of the head.
+     */
+    private static List<Face> faces(Head head, float scale) {
         List<PartPose> saved = new ArrayList<>(head.all().size());
         for (ModelPart part : head.all()) {
             saved.add(part.storePose());
             part.resetPose();
         }
+        FaceCollector collector = new FaceCollector();
         try {
-            // The outline is behind all the head: its depth is lower by more than the depth of the head.
-            float outlineDepth = Math.max(1, DEPTH - 2 * side - 1);
-            for (float[] offset : offsets) {
-                render(graphics.pose(), buffer, head, x + offset[0], y + offset[1], outlineDepth, scale, outline);
+            PoseStack pose = new PoseStack();
+            // The same transformation as an entity in the inventory: the face of the model looks at the screen.
+            pose.scale(scale, scale, -scale);
+            pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
+            for (ModelPart part : head.parts()) {
+                part.render(pose, collector, 0, 0, WHITE);
             }
-            render(graphics.pose(), buffer, head, x, y, DEPTH, scale, WHITE);
         } finally {
             for (int i = 0; i < saved.size(); i++) {
                 head.all().get(i).loadPose(saved.get(i));
             }
         }
-        return true;
+        List<Face> faces = new ArrayList<>(collector.faces);
+        faces.sort(Comparator.comparingDouble(Face::depth));
+        return faces;
     }
 
-    private static void render(PoseStack pose, VertexConsumer buffer, Head head, float x, float y, float depth,
-            float scale, int color) {
-        pose.pushPose();
-        pose.translate(x, y, depth);
-        // The same transformation as an entity in the inventory: the face of the model looks at the screen.
-        pose.scale(scale, scale, -scale);
-        pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
-        for (ModelPart part : head.parts()) {
-            part.render(pose, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+    /** A face of a box that looks at the screen. */
+    private static final class Face {
+        /** The four points: X, Y, U and V for each point, in units of the screen. */
+        private final float[] points;
+        /** The mean depth of the points: a larger depth is nearer to the screen. */
+        private final float depth;
+
+        Face(float[] points, float depth) {
+            this.points = points;
+            this.depth = depth;
         }
-        pose.popPose();
+
+        float depth() {
+            return depth;
+        }
+
+        void add(GuiMesh mesh, Matrix3x2f matrix, float x, float y, int color) {
+            float[] moved = points.clone();
+            for (int i = 0; i < moved.length; i += 4) {
+                moved[i] += x;
+                moved[i + 1] += y;
+            }
+            mesh.polygon(matrix, moved, color);
+        }
     }
 
-    /**
-     * Sets the light of the heads.
-     *
-     * @return true if the depth test is on. Give this value to {@link #end}.
-     */
-    static boolean begin(GuiGraphics graphics) {
-        graphics.flush();
-        boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        Lighting.setupForEntityInInventory();
-        return depthTest;
-    }
+    /** A buffer that keeps the faces of the boxes that look at the screen. */
+    private static final class FaceCollector implements VertexConsumer {
+        final List<Face> faces = new ArrayList<>();
+        private final float[] points = new float[16];
+        private float depth;
+        private float normalZ;
+        private int count;
 
-    /**
-     * Draws the heads, then sets the light of the screens and the depth test again. The type of render of the heads
-     * stops the depth test, and the mask of the round minimap needs it.
-     */
-    static void end(GuiGraphics graphics, boolean depthTest) {
-        graphics.flush();
-        Lighting.setupFor3DItems();
-        if (depthTest) {
-            RenderSystem.enableDepthTest();
+        @Override
+        public void addVertex(float x, float y, float z, int color, float u, float v, int overlayCoords,
+                int lightCoords, float nx, float ny, float nz) {
+            int offset = count * 4;
+            points[offset] = x;
+            points[offset + 1] = y;
+            points[offset + 2] = u;
+            points[offset + 3] = v;
+            depth += z;
+            normalZ = nz;
+            count++;
+            if (count == 4) {
+                // A face that looks away from the screen, or a face seen from its side, does not show.
+                if (normalZ > 1e-4f) {
+                    faces.add(new Face(points.clone(), depth / 4));
+                }
+                count = 0;
+                depth = 0;
+            }
+        }
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int color) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            return this;
         }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static ResourceLocation texture(Entity entity) {
+    @Nullable
+    private static Identifier texture(Entity entity) {
         try {
             EntityRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
-            return renderer.getTextureLocation(entity);
+            if (!(renderer instanceof LivingEntityRenderer living)) {
+                return null;
+            }
+            EntityRenderState state = renderer.createRenderState(entity, 1.0f);
+            return living.getTextureLocation((LivingEntityRenderState) state);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
     private static Optional<Head> head(Entity entity) {
-        EntityRenderer<?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
-        if (!(renderer instanceof LivingEntityRenderer<?, ?> living)) {
+        EntityRenderer<?, ?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+        if (!(renderer instanceof LivingEntityRenderer<?, ?, ?> living)) {
             return Optional.empty();
         }
         EntityModel<?> model = living.getModel();
@@ -194,10 +268,8 @@ final class MobHeads {
 
     private static Optional<Head> find(EntityModel<?> model) {
         try {
-            ModelPart root = model instanceof HierarchicalModel<?> hierarchical ? hierarchical.root() : null;
             Map<String, ModelPart> fields = fields(model);
-            // The part trees of the model: the root, or the top parts of a model with no root.
-            List<ModelPart> trees = root != null ? List.of(root) : whole(model, null, fields);
+            List<ModelPart> trees = List.of(model.root());
             ModelPart head = null;
             if (model instanceof HeadedModel headed) {
                 head = headed.getHead();
@@ -209,9 +281,6 @@ final class MobHeads {
             if (head == null) {
                 head = fields.get("head");
                 field = head != null;
-            }
-            if (head == null && model instanceof AgeableListModel<?>) {
-                head = first(parts(model, AgeableListModel.class, "headParts"));
             }
             if (head == null) {
                 head = largestHeadLike(trees);
@@ -253,13 +322,13 @@ final class MobHeads {
     private static List<ModelPart> withPieces(ModelPart head, Map<String, ModelPart> fields) {
         List<ModelPart> parts = new ArrayList<>();
         parts.add(head);
-        Set<ModelPart> inHead = head.getAllParts().collect(Collectors.toSet());
+        Set<ModelPart> inHead = new HashSet<>(head.getAllParts());
         PartPose pivot = head.getInitialPose();
         for (Map.Entry<String, ModelPart> entry : fields.entrySet()) {
             ModelPart part = entry.getValue();
             PartPose pose = part.getInitialPose();
             if (!inHead.contains(part) && !parts.contains(part) && MarkerIcons.isHeadPiece(entry.getKey())
-                    && pose.x == pivot.x && pose.y == pivot.y && pose.z == pivot.z) {
+                    && pose.x() == pivot.x() && pose.y() == pivot.y() && pose.z() == pivot.z()) {
                 parts.add(part);
             }
         }
@@ -292,37 +361,6 @@ final class MobHeads {
             }
         }
         return withPieces(siblings.get(names.get(names.size() - 1)), siblings);
-    }
-
-    /** All the parts of a model, with no part twice. */
-    private static List<ModelPart> whole(EntityModel<?> model, @Nullable ModelPart root,
-            Map<String, ModelPart> fields) {
-        List<ModelPart> parts = new ArrayList<>();
-        if (root != null) {
-            parts.add(root);
-        } else if (model instanceof AgeableListModel<?>) {
-            parts.addAll(parts(model, AgeableListModel.class, "headParts"));
-            parts.addAll(parts(model, AgeableListModel.class, "bodyParts"));
-        } else if (model instanceof ListModel<?> list) {
-            list.parts().forEach(parts::add);
-        } else {
-            parts.addAll(fields.values());
-        }
-        // A part that is a child of another part draws with its parent.
-        List<ModelPart> top = new ArrayList<>();
-        for (ModelPart part : parts) {
-            boolean child = false;
-            for (ModelPart other : parts) {
-                if (other != part && other.getAllParts().anyMatch(descendant -> descendant == part)) {
-                    child = true;
-                    break;
-                }
-            }
-            if (!child && !top.contains(part)) {
-                top.add(part);
-            }
-        }
-        return top;
     }
 
     /** The part with a name that contains {@code head} and with the largest skull in the part trees, or null. */
@@ -382,39 +420,6 @@ final class MobHeads {
         return fields;
     }
 
-    /** The parts that a method with no parameters of a class of models gives, for example {@code headParts}. */
-    private static List<ModelPart> parts(EntityModel<?> model, Class<?> owner, String name) {
-        List<ModelPart> parts = new ArrayList<>();
-        String key = owner.getName() + "." + name;
-        if (FAILED_METHODS.contains(key)) {
-            return parts;
-        }
-        try {
-            Method method = METHODS.get(key);
-            if (method == null) {
-                method = ObfuscationReflectionHelper.findMethod(owner, name);
-                METHODS.put(key, method);
-            }
-            Object result = method.invoke(model);
-            if (result instanceof Iterable<?> iterable) {
-                for (Object part : iterable) {
-                    if (part instanceof ModelPart modelPart) {
-                        parts.add(modelPart);
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            FAILED_METHODS.add(key);
-            Cartofold.LOGGER.debug("No access to the method {}", key, e);
-        }
-        return parts;
-    }
-
-    @Nullable
-    private static ModelPart first(List<ModelPart> parts) {
-        return parts.isEmpty() ? null : parts.get(0);
-    }
-
     /**
      * The box of parts in their pose of rest, in units of blocks.
      *
@@ -424,7 +429,7 @@ final class MobHeads {
     private static Optional<Head> box(List<ModelPart> parts, boolean skull) {
         List<float[]> bounds = new ArrayList<>();
         List<Float> volumes = new ArrayList<>();
-        List<ModelPart> all = parts.stream().flatMap(ModelPart::getAllParts).distinct().toList();
+        List<ModelPart> all = parts.stream().flatMap(part -> part.getAllParts().stream()).distinct().toList();
         List<PartPose> saved = new ArrayList<>(all.size());
         for (ModelPart part : all) {
             saved.add(part.storePose());

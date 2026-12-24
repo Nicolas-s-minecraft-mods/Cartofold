@@ -17,8 +17,8 @@ class LayerGeometryTest {
     @Test
     void rowsJoinTheChunksOfALine() {
         LongOpenHashSet chunks = new LongOpenHashSet(new long[] {
-            ChunkPos.asLong(-2, 5), ChunkPos.asLong(-1, 5), ChunkPos.asLong(0, 5), ChunkPos.asLong(1, 5),
-            ChunkPos.asLong(3, 5), ChunkPos.asLong(0, -4)});
+            ChunkPos.pack(-2, 5), ChunkPos.pack(-1, 5), ChunkPos.pack(0, 5), ChunkPos.pack(1, 5),
+            ChunkPos.pack(3, 5), ChunkPos.pack(0, -4)});
 
         int[] rows = LayerGeometry.rows(chunks);
 
@@ -36,7 +36,7 @@ class LayerGeometryTest {
         LongOpenHashSet chunks = new LongOpenHashSet();
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
-                chunks.add(ChunkPos.asLong(x, z));
+                chunks.add(ChunkPos.pack(x, z));
             }
         }
 
@@ -50,7 +50,7 @@ class LayerGeometryTest {
     /** Two sides on the same line with a space between them stay two sides. */
     @Test
     void joinKeepsTheSidesThatDoNotTouch() {
-        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.asLong(0, 0), ChunkPos.asLong(2, 0)});
+        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.pack(0, 0), ChunkPos.pack(2, 0)});
 
         List<int[]> sides = LayerGeometry.join(LayerGeometry.border(chunks, LayerGeometry.all()));
 
@@ -59,7 +59,7 @@ class LayerGeometryTest {
 
     @Test
     void oneChunkHasFourSides() {
-        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.asLong(1, -1)});
+        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.pack(1, -1)});
 
         List<int[]> sides = LayerGeometry.border(chunks, ALL);
 
@@ -70,7 +70,7 @@ class LayerGeometryTest {
 
     @Test
     void twoChunksSideBySideHaveSixSides() {
-        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.asLong(0, 0), ChunkPos.asLong(1, 0)});
+        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.pack(0, 0), ChunkPos.pack(1, 0)});
 
         List<int[]> sides = LayerGeometry.border(chunks, ALL);
 
@@ -80,7 +80,7 @@ class LayerGeometryTest {
 
     @Test
     void chunksOutOfTheBoxHaveNoSide() {
-        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.asLong(100, 100)});
+        LongOpenHashSet chunks = new LongOpenHashSet(new long[] {ChunkPos.pack(100, 100)});
 
         assertTrue(LayerGeometry.border(chunks, new double[] {0, 0, 64, 64}).isEmpty());
     }

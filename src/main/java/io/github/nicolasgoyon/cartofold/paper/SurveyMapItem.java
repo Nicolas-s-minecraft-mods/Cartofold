@@ -1,7 +1,7 @@
 package io.github.nicolasgoyon.cartofold.paper;
 
 import io.github.nicolasgoyon.cartofold.network.SurveyMapPayload;
-import java.util.List;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -11,10 +11,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -48,10 +49,10 @@ public final class SurveyMapItem extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, @Nullable EquipmentSlot slot) {
         if (entity instanceof ServerPlayer player && entity.tickCount % SurveyMapExploration.UPDATE_TICKS == 0
-                && (selected || player.getOffhandItem() == stack)) {
-            SurveyMapData data = data(player.server, stack);
+                && slot != null && slot.getType() == EquipmentSlot.Type.HAND) {
+            SurveyMapData data = data(player.level().getServer(), stack);
             if (data != null) {
                 SurveyMapExploration.update(player, data);
             }
@@ -59,7 +60,7 @@ public final class SurveyMapItem extends Item {
     }
 
     @Override
-    public void onCraftedBy(ItemStack stack, Level level, Player player) {
+    public void onCraftedPostProcess(ItemStack stack, Level level) {
         if (level instanceof ServerLevel server) {
             SurveyMapTable.apply(stack, server);
         }
@@ -88,21 +89,24 @@ public final class SurveyMapItem extends Item {
                 : Component.translatable("item.cartofold.survey_map.numbered", id.id());
     }
 
+    // The game calls this method for the tooltip of each item. The data of a map is on the client only, not in a
+    // data component.
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
-            TooltipFlag flag) {
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+            Consumer<Component> tooltip, TooltipFlag flag) {
         SurveyMapId id = id(stack);
         if (id == null) {
             return;
         }
         SurveyMapPayload map = SurveyMapLookup.client(id);
         if (map != null) {
-            tooltip.add(Component.translatable("filled_map.scale", 1 << map.scale())
+            tooltip.accept(Component.translatable("filled_map.scale", 1 << map.scale())
                     .withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.translatable("filled_map.level", map.scale(), SurveyMapData.MAX_SCALE)
+            tooltip.accept(Component.translatable("filled_map.level", map.scale(), SurveyMapData.MAX_SCALE)
                     .withStyle(ChatFormatting.GRAY));
             if (map.locked()) {
-                tooltip.add(Component.translatable("filled_map.locked", id.id()).withStyle(ChatFormatting.GRAY));
+                tooltip.accept(Component.translatable("filled_map.locked", id.id()).withStyle(ChatFormatting.GRAY));
             }
         }
     }
