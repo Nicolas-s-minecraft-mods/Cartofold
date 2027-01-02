@@ -2,12 +2,14 @@ package io.github.nicolasgoyon.cartofold.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.view.MarkerIcons;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +23,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -29,6 +32,8 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.fish.TropicalFish;
 import org.joml.Matrix3x2f;
 import org.joml.Vector3f;
 
@@ -42,9 +47,12 @@ import org.joml.Vector3f;
  *   <li>A part with a name that contains {@code head}, for example {@code center_head}. Of two such parts, the part
  *       with the largest skull.
  *   <li>A part or a field with the name {@code body}: the mobs that are only a head, for example the ghast, the squid,
- *       the strider, the fish and the bee.
+ *       the strider and the bee.
  *   <li>The whole model, seen from the front, for example the slime and the silverfish.
  * </ol>
+ *
+ * <p>A fish ({@link AbstractFish}) shows its whole model from the side, with its face to the left. A tropical fish also
+ * has the colors of its body and of its pattern.
  *
  * <p>When the head is a field of the model, the fields next to the head with the same pivot and with the name of a
  * piece of a head (see {@link MarkerIcons#isHeadPiece}) go with the head, for example the ears of the rabbit. The size of a head is the
@@ -52,7 +60,7 @@ import org.joml.Vector3f;
  * has no frame: a thin outline follows the shape of the head, with its ears, horns and hats. A cache keeps the head
  * and its box for each model. A model with no parts gives no head: the entity then shows as a dot.
  *
- * <p>The draw is a front view of the head with no perspective. The faces of the boxes that look at the screen become
+ * <p>The draw is a front view of the head (a side view for a fish) with no perspective. The faces of the boxes that look at the screen become
  * textured quads, from the farthest to the nearest (see {@link GuiMesh}). The round minimap can thus cut a head at its
  * circle.
  */
@@ -66,12 +74,15 @@ final class MobHeads {
      *
      * @param parts the parts to draw
      * @param all   the parts to draw and all their children: the draw puts them in their pose of rest
+     * @param side  true for a view from the side, false for a view from the front
      */
     private record Head(List<ModelPart> parts, List<ModelPart> all, float centerX, float centerY, float centerZ,
-            float size) {
+            float size, boolean side) {
     }
 
     private static final Map<EntityModel<?>, Optional<Head>> CACHE = new WeakHashMap<>();
+    /** The heads of the two shapes of the tropical fish: the model of its renderer is the shape of the last draw. */
+    private static final Map<TropicalFish.Base, Optional<Head>> TROPICAL_FISH = new EnumMap<>(TropicalFish.Base.class);
 
     private MobHeads() {
     }
@@ -103,6 +114,8 @@ final class MobHeads {
         }
         float scale = MarkerIcons.fitScale(head.size(), head.size(), side);
         List<Face> faces = faces(head, scale);
+        TropicalFish tropical = entity instanceof TropicalFish fish ? fish : null;
+        int color = tropical != null ? tropical.getBaseColor().getTextureDiffuseColor() : WHITE;
         GuiMesh mesh = GuiMesh.textured(graphics, texture);
         Matrix3x2f matrix = new Matrix3x2f(graphics.pose());
         for (float[] offset : offsets) {
@@ -110,11 +123,37 @@ final class MobHeads {
                 face.add(mesh, matrix, x + offset[0], y + offset[1], outline);
             }
         }
+        GuiMesh pattern = tropical == null ? null
+                : GuiMesh.textured(graphics, patternTexture(tropical.getPattern()));
+        if (pattern != null) {
+            // The pattern can have fins where the texture of the body is empty: the two textures make the outline.
+            GuiMesh border = GuiMesh.textured(graphics, patternTexture(tropical.getPattern()));
+            for (float[] offset : offsets) {
+                for (Face face : faces) {
+                    face.add(border, matrix, x + offset[0], y + offset[1], outline);
+                }
+            }
+            border.submit();
+        }
         for (Face face : faces) {
-            face.add(mesh, matrix, x, y, WHITE);
+            face.add(mesh, matrix, x, y, color);
         }
         mesh.submit();
+        if (pattern != null) {
+            for (Face face : faces) {
+                face.add(pattern, matrix, x, y, tropical.getPatternColor().getTextureDiffuseColor());
+            }
+            pattern.submit();
+        }
         return true;
+    }
+
+    /** The texture of a pattern of the tropical fish: the patterns of each shape have the numbers 1 to 6. */
+    private static Identifier patternTexture(TropicalFish.Pattern pattern) {
+        String shape = pattern.base() == TropicalFish.Base.SMALL ? "a" : "b";
+        int number = (pattern.getPackedId() >> 8) + 1;
+        return Identifier.withDefaultNamespace(
+                "textures/entity/fish/tropical_" + shape + "_pattern_" + number + ".png");
     }
 
     /**
@@ -127,11 +166,15 @@ final class MobHeads {
             saved.add(part.storePose());
             part.resetPose();
         }
-        FaceCollector collector = new FaceCollector();
+        FaceCollector collector = new FaceCollector(head.side());
         try {
             PoseStack pose = new PoseStack();
             // The same transformation as an entity in the inventory: the face of the model looks at the screen.
             pose.scale(scale, scale, -scale);
+            if (head.side()) {
+                // The face of the model looks at the left of the screen.
+                pose.mulPose(Axis.YP.rotationDegrees(90));
+            }
             pose.translate(-head.centerX(), -head.centerY(), -head.centerZ());
             for (ModelPart part : head.parts()) {
                 part.render(pose, collector, 0, 0, WHITE);
@@ -179,6 +222,15 @@ final class MobHeads {
         private float depth;
         private float normalZ;
         private int count;
+        /**
+         * True to keep also the faces that look away from the screen. A flat box, for example the tail of a fish, can
+         * have a texture on only one of its two faces.
+         */
+        private final boolean bothSides;
+
+        FaceCollector(boolean bothSides) {
+            this.bothSides = bothSides;
+        }
 
         @Override
         public void addVertex(float x, float y, float z, int color, float u, float v, int overlayCoords,
@@ -192,13 +244,22 @@ final class MobHeads {
             normalZ = nz;
             count++;
             if (count == 4) {
-                // A face that looks away from the screen, or a face seen from its side, does not show.
-                if (normalZ > 1e-4f) {
-                    faces.add(new Face(points.clone(), depth / 4));
+                // A face seen from its side does not show.
+                if (normalZ > 1e-4f || (bothSides && normalZ < -1e-4f)) {
+                    faces.add(new Face(normalZ > 0 ? points.clone() : reversed(points), depth / 4));
                 }
                 count = 0;
                 depth = 0;
             }
+        }
+
+        /** The points in the opposite order: the game draws only the faces that turn to the screen. */
+        private static float[] reversed(float[] points) {
+            float[] reversed = new float[points.length];
+            for (int i = 0; i < points.length; i += 4) {
+                System.arraycopy(points, i, reversed, points.length - 4 - i, 4);
+            }
+            return reversed;
         }
 
         @Override
@@ -258,12 +319,22 @@ final class MobHeads {
     }
 
     private static Optional<Head> head(Entity entity) {
+        if (entity instanceof TropicalFish fish) {
+            return TROPICAL_FISH.computeIfAbsent(fish.getPattern().base(), MobHeads::tropicalFish);
+        }
         EntityRenderer<?, ?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
         if (!(renderer instanceof LivingEntityRenderer<?, ?, ?> living)) {
             return Optional.empty();
         }
         EntityModel<?> model = living.getModel();
-        return CACHE.computeIfAbsent(model, MobHeads::find);
+        return CACHE.computeIfAbsent(model,
+                entity instanceof AbstractFish ? found -> box(List.of(found.root()), View.SIDE) : MobHeads::find);
+    }
+
+    private static Optional<Head> tropicalFish(TropicalFish.Base base) {
+        ModelPart root = Minecraft.getInstance().getEntityModels().bakeLayer(
+                base == TropicalFish.Base.SMALL ? ModelLayers.TROPICAL_FISH_SMALL : ModelLayers.TROPICAL_FISH_LARGE);
+        return box(List.of(root), View.SIDE);
     }
 
     private static Optional<Head> find(EntityModel<?> model) {
@@ -296,9 +367,9 @@ final class MobHeads {
                 // Only a model that keeps its head in a field keeps the pieces of the head in fields too. The other
                 // models can have fields that draw only in some cases, for example the ears of a player model.
                 List<ModelPart> parts = field ? withPieces(head, fields) : List.of(head);
-                return box(inner != null ? inner : parts, true);
+                return box(inner != null ? inner : parts, View.SKULL);
             }
-            return box(trees, false);
+            return box(trees, View.FRONT);
         } catch (RuntimeException e) {
             Cartofold.LOGGER.debug("No head for the model {}", model.getClass().getName(), e);
             return Optional.empty();
@@ -371,7 +442,7 @@ final class MobHeads {
         for (ModelPart tree : trees) {
             for (List<String> path : MarkerIcons.headLikePaths(paths(tree))) {
                 ModelPart part = child(tree, path);
-                Optional<Head> head = part == null ? Optional.empty() : box(List.of(part), true);
+                Optional<Head> head = part == null ? Optional.empty() : box(List.of(part), View.SKULL);
                 if (head.isPresent() && head.get().size() > bestSize) {
                     best = part;
                     bestSize = head.get().size();
@@ -420,13 +491,29 @@ final class MobHeads {
         return fields;
     }
 
-    /**
-     * The box of parts in their pose of rest, in units of blocks.
-     *
-     * @param skull true for the box of the skull (see {@link MarkerIcons#skull}): the ears, the hats and the snouts can
-     *              go a little out of this box. False for the box of all the boxes of the parts.
-     */
-    private static Optional<Head> box(List<ModelPart> parts, boolean skull) {
+    /** The view of a model, and the box that gives its size. */
+    private enum View {
+        /**
+         * The front, with the box of the skull (see {@link MarkerIcons#skull}): the ears, the hats and the snouts can go
+         * a little out of this box.
+         */
+        SKULL,
+        /** The front, with the box of all the boxes of the parts. */
+        FRONT,
+        /**
+         * The side. The size is the mean of the length of the model and of the height of its solid boxes: a long fish
+         * then has about the same area as a head. The fins are flat boxes, and they can go a little out of this height.
+         */
+        SIDE
+    }
+
+    /** True if a box has a volume: a fin is a flat box. */
+    private static boolean solid(float[] box) {
+        return box[3] - box[0] > 1e-4f && box[4] - box[1] > 1e-4f && box[5] - box[2] > 1e-4f;
+    }
+
+    /** The box of parts in their pose of rest, in units of blocks. */
+    private static Optional<Head> box(List<ModelPart> parts, View view) {
         List<float[]> bounds = new ArrayList<>();
         List<Float> volumes = new ArrayList<>();
         List<ModelPart> all = parts.stream().flatMap(part -> part.getAllParts().stream()).distinct().toList();
@@ -463,7 +550,7 @@ final class MobHeads {
             }
         }
         float[] box;
-        if (skull) {
+        if (view == View.SKULL) {
             float[] values = new float[volumes.size()];
             for (int i = 0; i < values.length; i++) {
                 values[i] = volumes.get(i);
@@ -481,16 +568,20 @@ final class MobHeads {
                     -Float.MAX_VALUE};
             for (float[] each : bounds) {
                 for (int i = 0; i < 3; i++) {
+                    if (view == View.SIDE && i == 1 && !solid(each)) {
+                        continue;
+                    }
                     box[i] = Math.min(box[i], each[i]);
                     box[i + 3] = Math.max(box[i + 3], each[i + 3]);
                 }
             }
         }
-        float size = Math.max(box[3] - box[0], box[4] - box[1]);
+        boolean side = view == View.SIDE;
+        float size = side ? (box[5] - box[2] + box[4] - box[1]) / 2 : Math.max(box[3] - box[0], box[4] - box[1]);
         if (size <= 0) {
             return Optional.empty();
         }
         return Optional.of(new Head(List.copyOf(parts), all, (box[0] + box[3]) / 2, (box[1] + box[4]) / 2,
-                (box[2] + box[5]) / 2, size));
+                (box[2] + box[5]) / 2, size, side));
     }
 }
