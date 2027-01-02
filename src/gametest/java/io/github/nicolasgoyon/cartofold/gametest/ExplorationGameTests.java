@@ -13,13 +13,19 @@ import io.github.nicolasgoyon.cartofold.paper.SurveyMapExploration;
 import io.github.nicolasgoyon.cartofold.server.ColumnSampler;
 import io.github.nicolasgoyon.cartofold.server.ExplorationService;
 import io.github.nicolasgoyon.cartofold.server.ExplorationSync;
+import io.github.nicolasgoyon.cartofold.tile.TileImage;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.MapColor;
@@ -83,6 +89,27 @@ public final class ExplorationGameTests {
         helper.assertTrue(columns.depths()[column(grass)] == 0, "No water on the grass");
         helper.assertTrue(columns.colors()[column(water)] == MapColor.WATER.id, "The color of the water");
         helper.assertTrue(columns.heights()[column(water)] == water.getY(), "The height of the water surface");
+        helper.assertTrue(columns.depths()[column(water)] == WATER_DEPTH, "The depth of the water: "
+                + columns.depths()[column(water)]);
+        helper.succeed();
+    }
+
+    /** In a biome where coral grows, the sampler gives the color of the coral water, with the depth of the water. */
+    @GameTest(timeoutTicks = 20)
+    public static void samplerReadsTheWaterAboveCoral(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos waterColumn = besideInTheChunk(helper);
+        build(helper, waterColumn);
+        BlockPos water = helper.absolutePos(waterColumn.atY(WATER_DEPTH));
+        Holder<Biome> before = level.getBiome(water);
+        Holder<Biome> warmOcean = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.WARM_OCEAN);
+
+        FillBiomeCommand.fill(level, water.offset(-8, -8, -8), water.offset(8, 8, 8), warmOcean);
+        ChunkColumns columns = ColumnSampler.sample(level, level.getChunkAt(water)).orElseThrow();
+        FillBiomeCommand.fill(level, water.offset(-8, -8, -8), water.offset(8, 8, 8), before);
+
+        helper.assertTrue(columns.colors()[column(water)] == TileImage.CORAL_WATER.id, "The color of the water: "
+                + columns.colors()[column(water)]);
         helper.assertTrue(columns.depths()[column(water)] == WATER_DEPTH, "The depth of the water: "
                 + columns.depths()[column(water)]);
         helper.succeed();

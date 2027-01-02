@@ -2,10 +2,12 @@ package io.github.nicolasgoyon.cartofold.server;
 
 import io.github.nicolasgoyon.cartofold.data.ChunkColumns;
 import io.github.nicolasgoyon.cartofold.data.MapSlice;
+import io.github.nicolasgoyon.cartofold.tile.TileImage;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,6 +23,7 @@ import net.minecraft.world.level.material.MapColor;
  *       sampler goes down to the first block with a map color.</li>
  *   <li>For a column of water, the depth is the number of blocks of water over the floor (255 at most). The color is the
  *       color of the water when the water block is not a full block.</li>
+ *   <li>On the surface, the water of a biome where coral grows has the color {@link TileImage#CORAL_WATER}.</li>
  *   <li>In a dimension with a ceiling (the Nether), the sampler starts at the top of the logical height of the
  *       dimension, goes down through the ceiling to the first block with no map color (the air under the ceiling),
  *       then down to the first block with a map color: the floor under the ceiling. A column with no air under the
@@ -125,6 +128,10 @@ public final class ColumnSampler {
                         } while (bottom > minY && !under.getFluidState().isEmpty() && depth < MAX_DEPTH);
                         if (!state.isFaceSturdy(level, pos, Direction.UP)) {
                             color = state.getFluidState().createLegacyBlock().getMapColor(level, pos);
+                        }
+                        if (color == MapColor.WATER && ceiling.isEmpty()
+                                && level.getBiome(pos).is(BiomeTags.PRODUCES_CORALS_FROM_BONEMEAL)) {
+                            color = TileImage.CORAL_WATER;
                         }
                     }
                 }

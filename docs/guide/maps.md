@@ -2,6 +2,8 @@
 
 The maps show only the places that you explored. The server records the chunks near you as you move.
 
+The warm oceans, where the coral reefs grow, have a lighter blue than the other oceans. The survey maps show them too.
+
 Look through a spyglass to discover the land farther in the direction of your view. The map gets a cone of chunks in front of you, up to 2 times the normal distance. The server sets the length and the angle of the cone (see the [settings of the server](settings.md#settings-of-the-server)).
 
 The spyglass discovers only the land that the server can read with no new chunk:
