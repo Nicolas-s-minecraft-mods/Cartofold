@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.nicolasgoyon.cartofold.network.WaypointActionPayload;
 import io.github.nicolasgoyon.cartofold.server.WaypointService;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
+import io.github.nicolasgoyon.cartofold.waypoint.WaypointIcon;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -34,10 +35,10 @@ public final class WaypointGameTests {
         service.apply(player, new WaypointActionPayload(waypoint, false));
         helper.assertTrue(service.waypoints(player.getUUID()).equals(List.of(waypoint)), "The player has its waypoint");
         Waypoint renamed = new Waypoint(waypoint.id(), "Base", 0x00FF00, level.dimension(), home, false)
-                .withDistances(10, 0);
+                .withDistances(10, 0).withIcon(WaypointIcon.CREEPER);
         service.apply(player, new WaypointActionPayload(renamed, false));
         helper.assertTrue(service.waypoints(player.getUUID()).equals(List.of(renamed)),
-                "The waypoint changes, with its distances");
+                "The waypoint changes, with its distances and its icon");
 
         player.setPos(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
         WaypointService.onDeath(new LivingDeathEvent(player, level.damageSources().generic()));

@@ -1,6 +1,7 @@
 package io.github.nicolasgoyon.cartofold.waypoint;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -126,5 +128,54 @@ class WaypointsTest {
         Waypoint.STREAM_CODEC.encode(buffer, waypoint);
 
         assertEquals(waypoint, Waypoint.STREAM_CODEC.decode(buffer));
+    }
+
+    @Test
+    void codecsKeepEachIcon() {
+        for (WaypointIcon icon : WaypointIcon.values()) {
+            Waypoint waypoint = waypoint("Home", false).withIcon(icon);
+            JsonElement json = Waypoint.CODEC.encodeStart(JsonOps.INSTANCE, waypoint).getOrThrow();
+            ByteBuf buffer = Unpooled.buffer();
+            Waypoint.STREAM_CODEC.encode(buffer, waypoint);
+
+            assertEquals(waypoint, Waypoint.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            assertEquals(waypoint, Waypoint.STREAM_CODEC.decode(buffer));
+        }
+    }
+
+    /** A missing, unknown or invalid icon gives no icon, and the waypoint stays. */
+    @Test
+    void unknownIconGivesNoIcon() {
+        Waypoint waypoint = waypoint("Home", false).withIcon(WaypointIcon.CREEPER);
+        JsonElement json = Waypoint.CODEC.encodeStart(JsonOps.INSTANCE, waypoint).getOrThrow();
+        Waypoint plain = waypoint.withIcon(WaypointIcon.NONE);
+
+        json.getAsJsonObject().addProperty("icon", "unknown");
+        assertEquals(plain, Waypoint.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        json.getAsJsonObject().addProperty("icon", 3);
+        assertEquals(plain, Waypoint.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        json.getAsJsonObject().remove("icon");
+        assertEquals(plain, Waypoint.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+
+        ByteBuf buffer = Unpooled.buffer();
+        ByteBufCodecs.VAR_INT.encode(buffer, 10_000);
+        assertEquals(WaypointIcon.NONE, WaypointIcon.STREAM_CODEC.decode(buffer));
+    }
+
+    @Test
+    void eachIconHasItsTexture() {
+        for (WaypointIcon icon : WaypointIcon.values()) {
+            if (icon != WaypointIcon.NONE) {
+                assertNotNull(WaypointIcon.class.getResource("/assets/cartofold/" + icon.texture().getPath()),
+                        icon.id());
+            }
+        }
+    }
+
+    @Test
+    void tintKeepsTheDrawingVisible() {
+        assertEquals(0x5FC720, WaypointIcon.tint(0x5FC720));
+        assertEquals(0x505050, WaypointIcon.tint(0x000000));
+        assertEquals(0x505040, WaypointIcon.tint(0x101000));
     }
 }

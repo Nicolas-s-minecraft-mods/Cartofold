@@ -6,6 +6,7 @@ import io.github.nicolasgoyon.cartofold.api.MapMarker;
 import io.github.nicolasgoyon.cartofold.api.MapViewKind;
 import io.github.nicolasgoyon.cartofold.view.HudLayout;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
+import io.github.nicolasgoyon.cartofold.waypoint.WaypointIcon;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -55,11 +56,16 @@ public final class WorldHud {
     /**
      * A marker to draw: a waypoint or a marker of a layer, with its distance limits.
      *
+     * @param drawing     the icon of a waypoint, or {@link WaypointIcon#NONE}
      * @param minDistance the marker hides when it is nearer than this distance, in blocks
      * @param maxDistance the marker hides when it is farther than this distance, in blocks, or 0 for no limit
      */
     private record Marker(Component name, int color, @Nullable Identifier icon, boolean tinted,
-            boolean death, int minDistance, int maxDistance) {
+            boolean death, WaypointIcon drawing, int minDistance, int maxDistance) {
+        /** The distance from the center of the marker to its sides, in units of the screen. */
+        int half() {
+            return drawing == WaypointIcon.NONE ? LayerRenderer.ICON_SIZE / 2 : WaypointIcon.TEXTURE_SIDE / 2;
+        }
     }
 
     /** A marker on the screen, with its matrix and its text lines. */
@@ -137,11 +143,16 @@ public final class WorldHud {
             mesh.texturedRectangle(entry.matrix(), -half, -half, half, half, color);
             mesh.submit();
         }
+        WaypointIcon drawing = entry.marker().drawing();
+        if (drawing != WaypointIcon.NONE) {
+            WaypointMarkers.drawIcon(graphics, entry.matrix(), drawing, entry.marker().color(), entry.marker().half(),
+                    opacity);
+        }
         GuiMesh shapes = GuiMesh.colored(graphics);
-        if (icon == null) {
+        if (icon == null && drawing == WaypointIcon.NONE) {
             MapShapes.marker(shapes, entry.matrix(), entry.marker().color(), entry.marker().death(), opacity);
         }
-        int y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
+        int y = entry.marker().half() + LINE_SPACE;
         for (Component line : entry.lines()) {
             int width = font.width(line);
             int left = -width / 2;
@@ -154,7 +165,7 @@ public final class WorldHud {
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
         pose.set(entry.matrix());
-        y = LayerRenderer.ICON_SIZE / 2 + LINE_SPACE;
+        y = entry.marker().half() + LINE_SPACE;
         for (Component line : entry.lines()) {
             graphics.text(font, line, -font.width(line) / 2, y, color, false);
             y += font.lineHeight + LINE_SPACE;
@@ -170,7 +181,7 @@ public final class WorldHud {
         if (CartofoldClientConfig.HUD_WAYPOINTS.get()) {
             for (Waypoint waypoint : ClientWaypoints.get().in(dimension)) {
                 points.add(point(new Marker(WaypointMarkers.name(waypoint), waypoint.color(), null, false,
-                        waypoint.death(), waypoint.minDistance(min), waypoint.maxDistance(max)), waypoint.pos()));
+                        waypoint.death(), waypoint.icon(), waypoint.minDistance(min), waypoint.maxDistance(max)), waypoint.pos()));
             }
         }
         List<? extends String> hidden = CartofoldClientConfig.HUD_HIDDEN_LAYERS.get();
@@ -183,7 +194,7 @@ public final class WorldHud {
             for (MapMarker marker : content.markers()) {
                 if (marker.dimension().equals(dimension) && explored.test(marker.pos())) {
                     points.add(point(new Marker(marker.name(), marker.color(), marker.icon().orElse(null),
-                            marker.tinted(), false, min, max), marker.pos()));
+                            marker.tinted(), false, WaypointIcon.NONE, min, max), marker.pos()));
                 }
             }
         }

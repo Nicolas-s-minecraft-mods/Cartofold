@@ -36,4 +36,20 @@ class MarkerSizesTest {
     void smallMarkersKeepAClickArea() {
         assertTrue(new MarkerSizes(MarkerSizes.MIN_SCALE).hit() >= 4);
     }
+
+    /** One pixel of the texture of an icon of a waypoint is a whole number of pixels of the window. */
+    @Test
+    void waypointIconHasWholePixels() {
+        for (int guiScale = 1; guiScale <= 6; guiScale++) {
+            for (double scale : new double[] {0.5, 1, 1.3, 3}) {
+                for (boolean minimap : new boolean[] {true, false}) {
+                    double pixels = new MarkerSizes(scale).waypointIcon(minimap, guiScale) * guiScale / 16;
+                    assertEquals(Math.rint(pixels), pixels, 1e-9);
+                    assertTrue(pixels >= 1);
+                }
+            }
+        }
+        assertEquals(16, new MarkerSizes(1).waypointIcon(false, 2));
+        assertEquals(8, new MarkerSizes(1).waypointIcon(true, 2));
+    }
 }

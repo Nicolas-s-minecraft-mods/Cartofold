@@ -7,6 +7,7 @@ import io.github.nicolasgoyon.cartofold.Cartofold;
 import io.github.nicolasgoyon.cartofold.network.WaypointActionPayload;
 import io.github.nicolasgoyon.cartofold.network.WaypointsPayload;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoint;
+import io.github.nicolasgoyon.cartofold.waypoint.WaypointIcon;
 import io.github.nicolasgoyon.cartofold.waypoint.Waypoints;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -89,7 +90,8 @@ public final class WaypointService {
     public static void onDeath(LivingDeathEvent event) {
         if (instance != null && event.getEntity() instanceof ServerPlayer player) {
             instance.update(player, Waypoints.addDeath(instance.waypoints(player.getUUID()), new Waypoint(
-                    UUID.randomUUID(), "", 0xFFFFFF, player.level().dimension(), player.blockPosition(), true)));
+                    UUID.randomUUID(), "", 0xFFFFFF, player.level().dimension(), player.blockPosition(), true)
+                            .withIcon(WaypointIcon.SKULL)));
         }
     }
 
@@ -120,7 +122,8 @@ public final class WaypointService {
         }
         boolean death = waypoints.stream().anyMatch(old -> old.id().equals(waypoint.id()) && old.death());
         update(player, Waypoints.set(waypoints, new Waypoint(waypoint.id(), waypoint.name(), waypoint.color(),
-                waypoint.dimension(), waypoint.pos(), death, waypoint.minDistance(), waypoint.maxDistance())));
+                waypoint.dimension(), waypoint.pos(), death, waypoint.minDistance(), waypoint.maxDistance(),
+                waypoint.icon())));
     }
 
     /** The waypoints of a player, from the memory or from the disk. */
