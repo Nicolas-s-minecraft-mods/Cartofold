@@ -171,11 +171,4 @@ class WaypointsTest {
             }
         }
     }
-
-    @Test
-    void tintKeepsTheDrawingVisible() {
-        assertEquals(0x5FC720, WaypointIcon.tint(0x5FC720));
-        assertEquals(0x505050, WaypointIcon.tint(0x000000));
-        assertEquals(0x505040, WaypointIcon.tint(0x101000));
-    }
 }

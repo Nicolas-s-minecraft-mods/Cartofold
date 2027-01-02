@@ -18,8 +18,6 @@ public record MarkerSizes(double scale) {
     private static final double MIN_HIT = 4;
     /** The side of the texture of an icon of a waypoint, in pixels. */
     private static final int WAYPOINT_PIXELS = 16;
-    /** The part of the texture of an icon of a waypoint that its free margin does not use. */
-    private static final double WAYPOINT_DRAWING = 14 / 16.0;
     private static final double WAYPOINT_MAP = 12;
     private static final double WAYPOINT_MINIMAP = 8;
 
@@ -48,7 +46,7 @@ public record MarkerSizes(double scale) {
     }
 
     /**
-     * The side of the texture of an icon of a waypoint. Each pixel of the texture is a whole number of pixels of the
+     * The side of the square of an icon of a waypoint. Each pixel of the texture is a whole number of pixels of the
      * window, so the pixels of the drawing all have the same size.
      *
      * @param minimap  true for the minimap, where the icons are smaller
@@ -60,11 +58,6 @@ public record MarkerSizes(double scale) {
             return side;
         }
         return Math.max(1, Math.round(side * guiScale / WAYPOINT_PIXELS)) * WAYPOINT_PIXELS / guiScale;
-    }
-
-    /** The half of the side of the drawing in the texture of an icon of a waypoint. */
-    public static double waypointHalf(double side) {
-        return side * WAYPOINT_DRAWING / 2;
     }
 
     /** The distance from the name to the point of its marker. */

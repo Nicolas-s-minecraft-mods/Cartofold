@@ -71,11 +71,10 @@ public final class WaypointScreen extends Screen {
         this.icon = original.icon();
     }
 
-    /** A screen to add a waypoint at a position, in light gray with no icon. */
+    /** A screen to add a waypoint at a position, in gray with no icon. */
     public static WaypointScreen add(@Nullable Screen parent, ResourceKey<Level> dimension, BlockPos pos) {
         Waypoint waypoint = new Waypoint(UUID.randomUUID(),
-                Component.translatable("cartofold.waypoint").getString(), DyeColor.LIGHT_GRAY.getTextColor(),
-                dimension, pos, false);
+                Component.translatable("cartofold.waypoint").getString(), Waypoint.DEFAULT_COLOR, dimension, pos, false);
         return new WaypointScreen(parent, waypoint, false);
     }
 
@@ -229,14 +228,19 @@ public final class WaypointScreen extends Screen {
         }
     }
 
+    /** The color of a button of the palette, in RGB. The light gray is the color of a new waypoint. */
+    private static int rgb(DyeColor dye) {
+        return dye == DyeColor.LIGHT_GRAY ? Waypoint.DEFAULT_COLOR : dye.getTextColor();
+    }
+
     /** Selects a color. */
     private final class ColorButton extends ChoiceButton {
         private final int value;
 
         ColorButton(int x, int y, DyeColor dye) {
             super(x, y, COLOR_SIZE, Component.translatable("color.minecraft." + dye.getName()),
-                    button -> color = dye.getTextColor());
-            this.value = dye.getTextColor();
+                    button -> color = rgb(dye));
+            this.value = rgb(dye);
         }
 
         @Override
@@ -252,7 +256,7 @@ public final class WaypointScreen extends Screen {
 
     /** Selects an icon. The button shows the icon in the color of the waypoint. */
     private final class IconButton extends ChoiceButton {
-        private static final int BACKGROUND = 0xFF46464C;
+        private static final int BACKGROUND = 0xFF4C4C4C;
 
         private final WaypointIcon value;
 

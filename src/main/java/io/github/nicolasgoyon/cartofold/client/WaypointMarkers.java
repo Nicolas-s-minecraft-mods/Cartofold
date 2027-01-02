@@ -78,17 +78,20 @@ public final class WaypointMarkers {
     }
 
     /**
-     * Draws an icon at the origin of a matrix.
+     * Draws an icon at the origin of a matrix: the gray square, then the drawing in the color of the waypoint.
      *
      * @param color   the color of the waypoint, in RGB
-     * @param half    the half of the side of the texture
+     * @param half    the half of the side of the square
      * @param opacity the opacity, from 0 (invisible) to 1
      */
     static void drawIcon(GuiGraphicsExtractor graphics, Matrix3x2f matrix, WaypointIcon icon, int color, float half,
             float opacity) {
+        int alpha = Math.round(opacity * 255) << 24;
+        GuiMesh square = GuiMesh.clamped(graphics, WaypointIcon.BACKGROUND);
+        square.texturedRectangle(matrix, -half, -half, half, half, alpha | 0xFFFFFF);
+        square.submit();
         GuiMesh mesh = GuiMesh.clamped(graphics, icon.texture());
-        mesh.texturedRectangle(matrix, -half, -half, half, half,
-                Math.round(opacity * 255) << 24 | WaypointIcon.tint(color));
+        mesh.texturedRectangle(matrix, -half, -half, half, half, alpha | (color & 0xFFFFFF));
         mesh.submit();
     }
 
@@ -96,7 +99,7 @@ public final class WaypointMarkers {
     private static double half(Waypoint waypoint, boolean minimap) {
         MarkerSizes sizes = CartofoldClientConfig.markerSizes();
         return waypoint.icon() == WaypointIcon.NONE ? sizes.icon() / 2
-                : MarkerSizes.waypointHalf(sizes.waypointIcon(minimap, guiScale()));
+                : sizes.waypointIcon(minimap, guiScale()) / 2;
     }
 
     /** The largest distance between the mouse and a waypoint of the map of the world for a click. */

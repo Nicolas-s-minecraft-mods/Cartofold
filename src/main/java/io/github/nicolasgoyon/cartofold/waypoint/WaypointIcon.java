@@ -8,8 +8,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 
 /**
- * The icon of a waypoint: a grey drawing that the views multiply by the color of the waypoint. The script
- * {@code tools/textures/waypoint_icons.py} makes the textures.
+ * The icon of a waypoint: a drawing of one color on a gray square. The views multiply the white pixels of the texture by
+ * the color of the waypoint. The script {@code tools/textures/waypoint_icons.py} makes the textures.
  */
 public enum WaypointIcon {
     /** No icon: the waypoint shows as a diamond, or as a square for a death. */
@@ -49,8 +49,9 @@ public enum WaypointIcon {
 
     /** The side of the texture of an icon, in pixels. */
     public static final int TEXTURE_SIDE = 16;
-    /** The smallest value of the brightest channel of a tint. A darker tint hides the details of the drawing. */
-    private static final int MIN_BRIGHTNESS = 0x50;
+    /** The texture under each icon: a gray square with the edges of a button. */
+    public static final Identifier BACKGROUND =
+            Identifier.fromNamespaceAndPath(Cartofold.MOD_ID, "textures/waypoint/background.png");
 
     /** An unknown name gives {@link #NONE}. */
     public static final Codec<WaypointIcon> CODEC = Codec.STRING.xmap(WaypointIcon::byName, WaypointIcon::id);
@@ -78,20 +79,6 @@ public enum WaypointIcon {
     /** The key of the translated name of the icon. */
     public String translationKey() {
         return "cartofold.waypoint.icon." + id;
-    }
-
-    /**
-     * The color that multiplies the texture. A color near black becomes lighter, so that the drawing stays visible.
-     *
-     * @param color the color of the waypoint, in RGB
-     * @return the color of the texture, in RGB
-     */
-    public static int tint(int color) {
-        int red = color >> 16 & 0xFF;
-        int green = color >> 8 & 0xFF;
-        int blue = color & 0xFF;
-        int add = Math.max(0, MIN_BRIGHTNESS - Math.max(red, Math.max(green, blue)));
-        return (red + add) << 16 | (green + add) << 8 | (blue + add);
     }
 
     private static WaypointIcon byName(String name) {

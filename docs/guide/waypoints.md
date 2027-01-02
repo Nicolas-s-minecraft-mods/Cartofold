@@ -7,7 +7,7 @@ A waypoint is a place of your own, with a name, a color and an icon. The minimap
 - Press **B** to add a waypoint at your position.
 - On the map of the world, right click an empty place to add a waypoint.
 - On the map of the world, right click a waypoint to change or remove it.
-- Select the color and the icon in the screen of the waypoint. The icons are grey drawings, for example a creeper head, a house or a pickaxe, and the color of the waypoint tints them. A new waypoint is light gray.
+- Select the color and the icon in the screen of the waypoint. An icon is a simple drawing on a gray square, for example a creeper head, a house or a pickaxe. The drawing has the color of the waypoint. A new waypoint is gray.
 - A waypoint with no icon shows as a diamond.
 - Each waypoint has its own distances in the world: **Hide nearer than** and **Hide farther than**, in blocks. An empty field uses the distance of the [settings](settings.md#markers-in-the-world). For **Hide farther than**, 0 shows the waypoint at all distances.
 

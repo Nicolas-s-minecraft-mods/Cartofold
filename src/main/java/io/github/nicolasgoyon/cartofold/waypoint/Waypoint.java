@@ -32,6 +32,8 @@ public record Waypoint(UUID id, String name, int color, ResourceKey<Level> dimen
         int minDistance, int maxDistance, WaypointIcon icon) {
     /** The value of a distance that follows the settings of the client. */
     public static final int DEFAULT = -1;
+    /** The color of a new waypoint, in RGB: a gray lighter than the square under an icon. */
+    public static final int DEFAULT_COLOR = 0xA8A8A8;
     /** The largest distance of a waypoint, in blocks. */
     public static final int MAX_DISTANCE = 100_000;
 
