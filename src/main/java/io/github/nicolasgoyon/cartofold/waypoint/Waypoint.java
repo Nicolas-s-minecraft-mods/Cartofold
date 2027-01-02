@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 /**
- * A waypoint of a player: a named and colored position in a dimension.
+ * A waypoint of a player: a position in a dimension, with a name, a color and an icon.
  *
  * @param id        the identifier of the waypoint
  * @param name      the name, {@link Waypoints#MAX_NAME} characters at most. The waypoint of a death has no name: the
@@ -26,11 +26,14 @@ import net.minecraft.world.level.Level;
  *                    {@link #DEFAULT} for the distance of the settings of the client
  * @param maxDistance the markers in the world hide this waypoint when it is farther than this distance, in blocks, 0
  *                    for no limit, or {@link #DEFAULT} for the distance of the settings of the client
+ * @param icon      the icon, or {@link WaypointIcon#NONE}
  */
 public record Waypoint(UUID id, String name, int color, ResourceKey<Level> dimension, BlockPos pos, boolean death,
-        int minDistance, int maxDistance) {
+        int minDistance, int maxDistance, WaypointIcon icon) {
     /** The value of a distance that follows the settings of the client. */
     public static final int DEFAULT = -1;
+    /** The color of a new waypoint, in RGB: a gray lighter than the square under an icon. */
+    public static final int DEFAULT_COLOR = 0xA8A8A8;
     /** The largest distance of a waypoint, in blocks. */
     public static final int MAX_DISTANCE = 100_000;
 
@@ -42,7 +45,8 @@ public record Waypoint(UUID id, String name, int color, ResourceKey<Level> dimen
             BlockPos.CODEC.fieldOf("pos").forGetter(Waypoint::pos),
             Codec.BOOL.optionalFieldOf("death", false).forGetter(Waypoint::death),
             Codec.INT.optionalFieldOf("minDistance", DEFAULT).forGetter(Waypoint::minDistance),
-            Codec.INT.optionalFieldOf("maxDistance", DEFAULT).forGetter(Waypoint::maxDistance))
+            Codec.INT.optionalFieldOf("maxDistance", DEFAULT).forGetter(Waypoint::maxDistance),
+            WaypointIcon.CODEC.lenientOptionalFieldOf("icon", WaypointIcon.NONE).forGetter(Waypoint::icon))
             .apply(instance, Waypoint::new));
 
     public static final StreamCodec<ByteBuf, Waypoint> STREAM_CODEC = StreamCodec.of(Waypoint::encode,
@@ -58,14 +62,19 @@ public record Waypoint(UUID id, String name, int color, ResourceKey<Level> dimen
         maxDistance = distance(maxDistance);
     }
 
-    /** A waypoint with the distances of the settings of the client. */
+    /** A waypoint with no icon and with the distances of the settings of the client. */
     public Waypoint(UUID id, String name, int color, ResourceKey<Level> dimension, BlockPos pos, boolean death) {
-        this(id, name, color, dimension, pos, death, DEFAULT, DEFAULT);
+        this(id, name, color, dimension, pos, death, DEFAULT, DEFAULT, WaypointIcon.NONE);
     }
 
     /** This waypoint with other distances. */
     public Waypoint withDistances(int min, int max) {
-        return new Waypoint(id, name, color, dimension, pos, death, min, max);
+        return new Waypoint(id, name, color, dimension, pos, death, min, max, icon);
+    }
+
+    /** This waypoint with another icon. */
+    public Waypoint withIcon(WaypointIcon other) {
+        return new Waypoint(id, name, color, dimension, pos, death, minDistance, maxDistance, other);
     }
 
     /** The smallest distance of the markers in the world, with the distance of the settings for {@link #DEFAULT}. */
@@ -92,13 +101,14 @@ public record Waypoint(UUID id, String name, int color, ResourceKey<Level> dimen
         ByteBufCodecs.BOOL.encode(buffer, waypoint.death);
         ByteBufCodecs.VAR_INT.encode(buffer, waypoint.minDistance);
         ByteBufCodecs.VAR_INT.encode(buffer, waypoint.maxDistance);
+        WaypointIcon.STREAM_CODEC.encode(buffer, waypoint.icon);
     }
 
     private static Waypoint decode(ByteBuf buffer) {
         return new Waypoint(UUIDUtil.STREAM_CODEC.decode(buffer), NAME_CODEC.decode(buffer),
                 ByteBufCodecs.INT.decode(buffer), DIMENSION_CODEC.decode(buffer), BlockPos.STREAM_CODEC.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer),
-                ByteBufCodecs.VAR_INT.decode(buffer));
+                ByteBufCodecs.VAR_INT.decode(buffer), WaypointIcon.STREAM_CODEC.decode(buffer));
     }
 
     private static final StreamCodec<ByteBuf, String> NAME_CODEC = ByteBufCodecs.stringUtf8(Waypoints.MAX_NAME);

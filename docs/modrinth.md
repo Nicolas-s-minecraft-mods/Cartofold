@@ -9,7 +9,7 @@ Cartofold is a map mod for Minecraft 26.1.2 (NeoForge). It needs no other mod. I
 - **Minimap**: square or round, five zoom levels, the north, the arrow of the player and the coordinates. It turns with the player or keeps the north at the top.
 - **Map of the world** (key M): move, zoom around the mouse, center on the player, the coordinates under the mouse.
 - **Caves**: in a cave, the minimap and the map of the world show the caves at the height of the player, in bands of 16 blocks.
-- **Waypoints**: a name, a color and a position. A death adds a waypoint.
+- **Waypoints**: a name, a color, an icon and a position. A death adds a waypoint.
 - **Markers in the world**: the waypoints, the banners and the markers of the other mods show in the world, with their icon, their name and their distance. The settings hide the near and the far markers, and change the opacity and the size.
 - **Banners**: a banner that a player marks on a vanilla map or on a survey map also shows on the minimap and on the map of the world of this player.
 - **Survey maps**: paper maps of their own, with the layers of the other mods. The cartography table zooms, copies, locks, moves and updates them. Banners and lodestones mark them.
