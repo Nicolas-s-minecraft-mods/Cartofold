@@ -69,6 +69,21 @@ class TileImageTest {
         assertEquals(MapColor.Brightness.LOW, TileImage.waterBrightness(10, 0));
     }
 
+    /** The water above coral gets its shade from its depth. A light blue block on land gets the shade of land. */
+    @Test
+    void coralWaterHasTheShadesOfWater() {
+        MapRegion region = new MapRegion(new RegionPos(0, 0));
+        region.put(0, 0, flat(TileImage.CORAL_WATER, 62, 20), 1);
+        region.put(1, 0, flat(TileImage.CORAL_WATER, 62, 0), 1);
+
+        int[] pixels = TileImage.render(region, null, 0);
+
+        assertEquals(ARGB.toABGR(TileImage.coralColor(MapColor.Brightness.LOW)),
+                pixels[5 + 5 * 512]);
+        assertEquals(ARGB.toABGR(TileImage.CORAL_WATER.calculateARGBColor(MapColor.Brightness.NORMAL)),
+                pixels[21 + 5 * 512]);
+    }
+
     @Test
     void lowDetailHasFewerPixels() {
         MapRegion region = new MapRegion(new RegionPos(-1, 2));

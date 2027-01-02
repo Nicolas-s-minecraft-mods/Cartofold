@@ -14,7 +14,7 @@ Cartofold is a map mod for Minecraft 26.1.2 (NeoForge). It gives one map engine 
 
 ### Exploration data
 
-- The server records the map colors of the chunks near each player, as the vanilla maps do: the map color of the top block of each column, the depth of the water and the height for the shading.
+- The server records the map colors of the chunks near each player, as the vanilla maps do: the map color of the top block of each column, the depth of the water and the height for the shading. On the surface, the water of the biomes where coral grows (the biome tag `minecraft:produces_corals_from_bonemeal`: the warm ocean) gets the light blue map color, with the shades of water. The tiles show it in a clear blue (`TileImage.CORAL_WATER_RGB`).
 - The data is for each player. A later feature can share the exploration in a team.
 - The storage: regions of 512 x 512 blocks, one folder for each dimension, in the folder of the world (`data/cartofold/`). A region file has the colors and the heights of its explored columns, and a mask of the explored columns.
 - Every second, the loaded chunks near each player (the view distance of the server, 12 chunks at most) go to its mask. A chunk with no sample, or with a sample older than 2 minutes, goes to a queue. The server thread reads 8 chunks of the queue at most each tick. At each save of the world, the server thread copies the changed regions and masks. The IO threads of the game compress and write the copies. A sample with the same columns does not change the region, so the region needs no save.

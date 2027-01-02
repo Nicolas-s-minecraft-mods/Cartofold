@@ -89,8 +89,9 @@ public final class SurveyMapExploration {
         }
         int checker = (px + pz) & 1;
         MapColor.Brightness brightness;
-        if (id == MapColor.WATER.id) {
-            brightness = TileImage.waterBrightness(region.depth(blockX, blockZ), checker);
+        int depth = region.depth(blockX, blockZ);
+        if (TileImage.isWater(id, depth)) {
+            brightness = TileImage.waterBrightness(depth, checker);
         } else {
             int height = region.height(blockX, blockZ);
             int northZ = blockZ - factor;
